@@ -21,8 +21,8 @@ from dynaflows import __version__
 from dynaflows.contracts.errors import DynaflowsError, ErrorCode
 from dynaflows.contracts.tiers import Tier
 from dynaflows.doctor import Status, run_checks
-from dynaflows.graph.prompts import NOT_ENHANCED
 from dynaflows.editing import edit_text
+from dynaflows.graph.prompts import NOT_ENHANCED
 from dynaflows.settings import get_settings
 from dynaflows.store.run_store import get_run_store
 
@@ -1025,7 +1025,7 @@ def calibrate(
         table.add_column("$", justify="right")
         table.add_column("missed", overflow="fold")
         for candidate in models:
-            card, result = _calibrate_once(settings, source, defects, candidate)
+            card, result, _ = _calibrate_once(settings, source, defects, candidate)
             if card is None:
                 table.add_row(Text(candidate), Text("error"), "", "", "", Text(str(result)))
                 continue
@@ -1053,9 +1053,10 @@ def calibrate(
         # schema, so if the cap is per-worker rather than per-file, three
         # workers should clear it.
         found: list[Any] = []
-        claimed = discarded = 0
+        claimed = discarded = provider_calls = 0
         for name, objective in _LENSES:
-            card, result = _calibrate_once(settings, source, defects, model, objective)
+            card, result, calls = _calibrate_once(settings, source, defects, model, objective)
+            provider_calls += calls
             if card is None:
                 console.print(f"[yellow]{name}[/] failed: ", end="")
                 console.print(Text(str(result)[:200]), markup=False)
@@ -1069,14 +1070,17 @@ def calibrate(
         union = score(found, defects, reported=claimed, discarded=discarded)
         console.print(
             f"[bold]union[/] {len(union.found)}/{union.planted} "
-            f"({union.recall:.0%}) from {claimed} claim(s) across {len(_LENSES)} workers"
+            f"({union.recall:.0%}) from {claimed} claim(s) across {len(_LENSES)} workers, "
+            f"{provider_calls} provider call(s)"
         )
         console.print(f"[red]  still missed[/] {', '.join(d.id for d in union.missed) or '—'}")
         return
 
     cards = []
+    provider_calls = 0
     for _ in range(max(runs, 1)):
-        card, result = _calibrate_once(settings, source, defects, model)
+        card, result, calls = _calibrate_once(settings, source, defects, model)
+        provider_calls += calls
         if card is None:
             console.print(f"[red]calibration failed[/] {result}")
             raise typer.Exit(code=2)
@@ -1085,7 +1089,9 @@ def calibrate(
     rollup = aggregate(cards, defects)
 
     console.print(f"[dim]model[/] {result.model_id}   [dim]status[/] {result.status}")
-    console.print(f"[bold]recall[/] {rollup.summary()}")
+    # Counted from the ledger, not from `runs`: a repeat that never left the
+    # machine is the one thing this line has to be able to expose.
+    console.print(f"[bold]recall[/] {rollup.summary()}, {provider_calls} provider call(s)")
     if rollup.runs > 1:
         # The spread IS the finding. A defect caught every time and one caught
         # a third of the time say different things about a model, and a mean
@@ -1189,10 +1195,10 @@ _LENSES = (
 
 def _calibrate_once(
     settings: Any, source: Path, defects: list[Any], model: str | None, objective: str | None = None
-) -> tuple[Any, Any]:
+) -> tuple[Any, Any, int]:
     """One worker run over the fixture, through the production node.
 
-    Returns (scorecard, result) or (None, error). A model that cannot be
+    Returns (scorecard, result, provider calls) or (None, error, provider calls). A model that cannot be
     reached is a row in the table, not the end of the sweep: the comparison is
     the point and one unavailable endpoint should not cost the other four.
     """
@@ -1207,7 +1213,11 @@ def _calibrate_once(
     from dynaflows.store.run_store import RunStore
 
     store = RunStore(settings.home)
-    gateway = get_gateway(settings=settings)
+    # No response cache. A measurement that can be answered from the last one
+    # is not a measurement: with the cache on, `--runs 3` made one provider
+    # call and scored it three times, and re-running the command later to see
+    # whether a model had drifted returned the old answer (ADR-028).
+    gateway = get_gateway(settings=settings, cache_enabled=False)
     if model:
         gateway.registry = _pin_worker(gateway.registry, model)
 
@@ -1253,8 +1263,9 @@ def _calibrate_once(
             console.print(f"[dim]  {code} from the provider; retrying in {wait}s[/]")
             time.sleep(wait)
     assert result is not None
+    calls = gateway.ledger.calls_made + gateway.ledger.calls_attempted
     if result.status == "failed":
-        return None, result.error.message if result.error else "failed"
+        return None, result.error.message if result.error else "failed", calls
 
     findings: list[Any] = []
     if result.findings_ref is not None:
@@ -1267,7 +1278,7 @@ def _calibrate_once(
         reported=result.findings_reported,
         discarded=result.findings_reported - result.findings_grounded,
     )
-    return card, result
+    return card, result, calls
 
 
 async def _guard_thread(saver: Any, cfg: dict[str, Any], prompt: str) -> None:

@@ -22,7 +22,7 @@ analyses its own repository, the file catalogue (ADR-018) still lists these file
 | Playbook retrieval: anchors, then BM25 | Live. BM25 `search()` never ran inside a graph | **Live** |
 | Read pipeline: enhance → G1 → plan → G2 → parallel workers → evaluate → synthesize | Completed live runs | **Frozen** until experiment 001 decides. It is one of the arms |
 | Citation checking (ADR-019) | Live | **Live, distinctive** |
-| Known-answer calibration (ADR-022) | `analyse` ran live; `answer` scorer never had a caller | **Live, distinctive, has a defect (below)** |
+| Known-answer calibration (ADR-022) | `analyse` ran live; `answer` scorer never had a caller | **Live, distinctive.** Its repeats were broken until 2026-12-13 (lesson 1) |
 | Prompt enhancer and `brief` | Live, unreliable | **Retired, not removed.** Use `--no-enhance`. Still wired into the read graph |
 | Write pipeline: worktree → coding agent → test comparison → G3 → apply | Completed once, in six attempts, with a partial change | **Archived here** |
 | Routing, adversarial verification, loop-until-done, tournament | Never started | **Dropped.** Do not build; they exist elsewhere |
@@ -49,8 +49,8 @@ Each was paid for once. The number in brackets is where the evidence is.
 
 ### About measuring
 
-1. **`calibrate --runs N` replays one answer N times.** It reads the response cache, and nothing
-   varies the key. Reproduced offline on 2026-12-13: three runs, **one** provider call, against three
+1. **`calibrate --runs N` replayed one answer N times.** It read the response cache, and nothing
+   varied the key. Fixed 2026-12-13; `tests/unit/test_calibrate_repeats.py` guards it. Reproduced offline on 2026-12-13: three runs, **one** provider call, against three
    calls with the cache off. So the September "three runs each" tables are single samples, and
    "always found / never found" meant nothing. The ledger agrees: one row per configuration. *Any
    repeat measurement must prove that it reached the provider N times.*

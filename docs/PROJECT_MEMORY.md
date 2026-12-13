@@ -2274,9 +2274,10 @@ in each: a linter that "fixes" a planted defect destroys the only falsifiable si
 
 ### Calibration log — what each change actually moved (2026-09-11)
 
-> **CORRECTED 2026-12-13.** The repeats in this section are not repeats. `calibrate --runs N` reads
-> the response cache and never varies the key, so N runs are one provider call reported N times
-> (reproduced offline; the ledger holds one row per configuration). Treat every table here as a
+> **CORRECTED 2026-12-13.** The repeats in this section are not repeats. `calibrate --runs N` read
+> the response cache and never varied the key, so N runs were one provider call reported N times
+> (fixed the same day: calibration no longer uses the cache, and prints its provider-call count;
+> reproduced offline; the ledger holds one row per configuration). Treat every table here as a
 > **single sample**, and "always / never found" as meaningless. The text is left as written.
 
 `meta-llama/llama-4-scout`, five planted defects, three runs each.
