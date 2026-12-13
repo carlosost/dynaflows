@@ -184,3 +184,16 @@ def test_the_id_is_still_reproducible_from_the_chunk() -> None:
     PATH so that stays true, instead of quietly making the id a third thing."""
     for chunk in chunk_markdown("# D\n\n## A\n\nx\n\n## A\n\ny\n", "d.md"):
         assert chunk.id == chunk_id(chunk.source_path, chunk.heading_path)
+
+
+def test_an_underlined_heading_does_not_leak_its_underline() -> None:
+    """Found by both arms of experiment 001's step 1. A setext heading spans two
+    lines and only the first was skipped, so `=====` became body text, and a
+    heading with nothing beneath it became a chunk holding only its underline."""
+    chunks = chunk_markdown("Title\n=====\n\nSub\n---\n\nreal text\n", "a.md")
+    assert [(c.heading_path, c.body) for c in chunks] == [("Title > Sub", "real text")]
+
+
+def test_a_title_wrapped_over_two_lines_is_not_body_text() -> None:
+    chunks = chunk_markdown("A long\ntitle\n=====\n\ntext\n", "a.md")
+    assert [c.body for c in chunks] == ["text"]

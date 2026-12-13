@@ -10,6 +10,7 @@ tests are slow enough that someone eventually skips them.
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -18,7 +19,9 @@ from dataclasses import dataclass, field
 class CircuitBreaker:
     threshold: int = 3
     cooldown_seconds: float = 60.0
-    now: Callable[[], float] = field(default=lambda: 0.0)
+    # A REAL clock by default. It was `lambda: 0.0`, injected correctly by every
+    # test and by no production caller, so a breaker that opened never closed.
+    now: Callable[[], float] = time.monotonic
     _failures: dict[str, int] = field(default_factory=dict, init=False)
     _open_until: dict[str, float] = field(default_factory=dict, init=False)
 

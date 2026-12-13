@@ -677,3 +677,33 @@ def test_widening_stops_at_the_ceiling() -> None:
     assert widened_ceiling(MAX_OUTPUT_TOKENS - 1) == MAX_OUTPUT_TOKENS
     assert widened_ceiling(MAX_OUTPUT_TOKENS) is None
     assert widened_ceiling(None) is None
+
+
+# --- two defects experiment 001's pilot runs reported ---------------------
+
+
+def test_the_default_clock_moves() -> None:
+    """The default was `lambda: 0.0` and no production caller passed a clock, so
+    an opened breaker stayed open until the process ended. Every other breaker
+    test injects its own clock, which is why none of them could see it."""
+    breaker = CircuitBreaker(threshold=1, cooldown_seconds=0.0)
+    breaker.record_failure("m")
+    assert breaker.is_open("m") is False
+
+    first = CircuitBreaker().now()
+    assert first > 0.0
+    assert CircuitBreaker().now() >= first
+
+
+async def test_the_repair_call_is_shown_the_output_it_must_repair(registry) -> None:  # noqa: ANN001
+    """It was sent the original question under the label TEXT, and saw the broken
+    output only as whatever excerpt the validation error happened to quote."""
+    broken = '{"wrong": "' + "x" * 300 + 'THE-END"}'
+    recorder = Recorder(RawResponse(text=broken), RawResponse(text='{"value": "ok"}'))
+    client = GatewayClient(registry=registry, invoker=recorder)
+
+    await client.call(CallRequest(tier=Tier.MID, prompt="THE QUESTION", schema=Answer))
+
+    repair = recorder.calls[1][1].prompt
+    assert broken in repair
+    assert "THE QUESTION" not in repair

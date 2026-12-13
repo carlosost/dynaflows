@@ -196,7 +196,8 @@ is one run and is not evidence either way.
 
 ### What the score does not show
 
-S's other findings were often real. Two were reproduced on **current** code and are not in the key:
+S's other findings were often real. Two were reproduced on then-current code and are not in the key. Both
+were fixed on 2026-12-13, with the heading bug from step 1:
 
 1. **The circuit breaker never closes again.** Its default clock always returns 0.0 (`gateway/breaker.py`),
    so after three failures a model is skipped until the process ends.
