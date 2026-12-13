@@ -183,17 +183,17 @@ class AgentRun:
         """
         usage = self.fields.get("usage")
         model_usage = self.fields.get("modelUsage")
-        reported_usage = isinstance(usage, dict)
-        reported_models = isinstance(model_usage, dict)
-        if not reported_usage and not reported_models:
+        if not isinstance(usage, dict) and not isinstance(model_usage, dict):
             return False
 
-        counted = sum(
-            value
-            for key, value in (usage or {}).items()
-            if key.endswith("_tokens") and isinstance(value, int | float)
-        ) if reported_usage else 0
-        used_a_model = bool(model_usage) if reported_models else False
+        counted = 0.0
+        if isinstance(usage, dict):
+            counted = sum(
+                float(value)
+                for key, value in usage.items()
+                if key.endswith("_tokens") and isinstance(value, int | float)
+            )
+        used_a_model = isinstance(model_usage, dict) and bool(model_usage)
         return counted <= 0 and not used_a_model
 
     @property
@@ -329,9 +329,7 @@ class ClaudeCodeAgent:
         """
         options = self._options
         if context:
-            joined = "\n\n".join(
-                part for part in (options.append_system_prompt, context) if part
-            )
+            joined = "\n\n".join(part for part in (options.append_system_prompt, context) if part)
             options = replace(options, append_system_prompt=joined)
         session = session_id_for(workspace.run_id)
         command = build_command(brief, options, session)

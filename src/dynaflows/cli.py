@@ -1198,8 +1198,9 @@ def _calibrate_once(
 ) -> tuple[Any, Any, int]:
     """One worker run over the fixture, through the production node.
 
-    Returns (scorecard, result, provider calls) or (None, error, provider calls). A model that cannot be
-    reached is a row in the table, not the end of the sweep: the comparison is
+    Returns (scorecard, result, provider calls), with (None, error, calls) on
+    failure. A model that cannot be reached is a row in the table, not the end
+    of the sweep: the comparison is
     the point and one unavailable endpoint should not cost the other four.
     """
     import asyncio

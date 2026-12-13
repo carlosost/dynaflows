@@ -20,7 +20,6 @@ dynamic workflows. That part is frozen or archived (ADR-028), and the next step 
 
 **Known broken:** every model in the `small` tier of `config/models.toml` has been retired by its
 provider, so pass `--no-enhance` to `run`. `brief` cannot work until that tier is repopulated.
-`make check` fails on lint and type errors that predate the change of direction.
 
 ## Requirements
 

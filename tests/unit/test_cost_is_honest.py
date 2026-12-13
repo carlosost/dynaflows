@@ -16,9 +16,13 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 from dynaflows.contracts.calls import CallResult, CostLedger, PriceBook, RawResponse
 from dynaflows.contracts.tiers import Tier
 from dynaflows.gateway.invoker import _usage
+
+pytestmark = pytest.mark.deterministic
 
 
 class _Message:

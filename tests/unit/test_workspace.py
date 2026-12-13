@@ -18,6 +18,8 @@ import pytest
 from dynaflows.contracts.errors import ErrorCode
 from dynaflows.executor import workspace as ws
 
+pytestmark = pytest.mark.deterministic
+
 
 def _run(repo: Path, *args: str) -> None:
     subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
@@ -75,9 +77,7 @@ def test_uncommitted_work_is_reported_because_the_agent_cannot_see_it(
     assert (space.path / "module.py").read_text(encoding="utf-8") == "VALUE = 1\n"
 
 
-def test_a_clean_tree_reports_no_dirty_paths_and_says_it_checked(
-    repo: Path, home: Path
-) -> None:
+def test_a_clean_tree_reports_no_dirty_paths_and_says_it_checked(repo: Path, home: Path) -> None:
     """AP-20: 'nothing was dirty' and 'dirtiness unknown' are two facts."""
     space = ws.create(repo, home, "r1")
     assert space.dirty_paths == []
@@ -90,9 +90,7 @@ def test_an_untracked_file_is_not_a_dirty_path(repo: Path, home: Path) -> None:
     assert space.dirty_paths == []
 
 
-def test_capture_sees_a_new_file_that_an_unstaged_diff_would_miss(
-    repo: Path, home: Path
-) -> None:
+def test_capture_sees_a_new_file_that_an_unstaged_diff_would_miss(repo: Path, home: Path) -> None:
     """The reason `capture` stages rather than leaving it to the caller."""
     space = ws.create(repo, home, "r1")
     (space.path / "added.py").write_text("NEW = True\n", encoding="utf-8")
@@ -128,9 +126,7 @@ def test_an_agent_that_changed_nothing_is_empty_not_failed(repo: Path, home: Pat
     assert changes.patch == ""
 
 
-def test_the_diff_is_against_the_base_commit_even_after_head_moves(
-    repo: Path, home: Path
-) -> None:
+def test_the_diff_is_against_the_base_commit_even_after_head_moves(repo: Path, home: Path) -> None:
     """A run paused at G2 while the user commits on main.
 
     `base` is a resolved sha, so the diff still describes only what the agent
@@ -147,9 +143,7 @@ def test_the_diff_is_against_the_base_commit_even_after_head_moves(
     assert changes.files == ["module.py"]
 
 
-def test_create_refuses_a_second_attempt_in_an_existing_workspace(
-    repo: Path, home: Path
-) -> None:
+def test_create_refuses_a_second_attempt_in_an_existing_workspace(repo: Path, home: Path) -> None:
     ws.create(repo, home, "r1")
     with pytest.raises(ws.WorkspaceError) as caught:
         ws.create(repo, home, "r1")
@@ -174,9 +168,7 @@ def test_adopt_reattaches_with_the_checkpointed_base(repo: Path, home: Path) -> 
     assert resumed.capture().files == ["module.py"]
 
 
-def test_adopt_does_not_claim_to_know_whether_the_tree_was_dirty(
-    repo: Path, home: Path
-) -> None:
+def test_adopt_does_not_claim_to_know_whether_the_tree_was_dirty(repo: Path, home: Path) -> None:
     """The dirty list described the moment of creation. Re-reporting it as
     current would answer a question about a different moment."""
     created = ws.create(repo, home, "r1")

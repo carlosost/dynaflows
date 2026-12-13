@@ -53,9 +53,9 @@ def _samples(settings: object, repository: object) -> list[tuple[str, str]]:
     code = (
         Path(__file__).resolve().parents[1] / "src" / "dynaflows" / "executor" / "workspace.py"
     ).read_text(encoding="utf-8")
-    prose = (
-        Path(__file__).resolve().parents[1] / "docs" / "PROJECT_MEMORY.md"
-    ).read_text(encoding="utf-8")
+    prose = (Path(__file__).resolve().parents[1] / "docs" / "PROJECT_MEMORY.md").read_text(
+        encoding="utf-8"
+    )
     return [
         ("section map (catalogue rows)", sections[:8000]),
         ("source map (paths + summaries)", source_map[:8000]),
@@ -68,7 +68,9 @@ def main(argv: list[str]) -> int:
     settings = get_settings()
     repository = get_playbook_repository()
 
-    model = argv[0] if argv else get_model_registry(settings.models_config).chain(Tier.SMALL).preferred
+    model = (
+        argv[0] if argv else get_model_registry(settings.models_config).chain(Tier.SMALL).preferred
+    )
     print(f"  measuring against {model}\n")
 
     rows: list[tuple[str, int, int, float, float]] = []
@@ -97,7 +99,9 @@ def main(argv: list[str]) -> int:
     width = max(len(label) for label, *_ in rows)
     print(f"  {'sample'.ljust(width)}  {'ours':>7}  {'actual':>7}  {'ratio':>6}  chars/token")
     for label, estimated, actual, ratio, density in rows:
-        print(f"  {label.ljust(width)}  {estimated:>7,}  {actual:>7,}  {ratio:>6.2f}  {density:.2f}")
+        print(
+            f"  {label.ljust(width)}  {estimated:>7,}  {actual:>7,}  {ratio:>6.2f}  {density:.2f}"
+        )
 
     densities = [density for *_, density in rows]
     mean = sum(densities) / len(densities)
@@ -123,8 +127,7 @@ def main(argv: list[str]) -> int:
     high = [(label, ratio) for label, _, _, ratio, _ in rows if ratio >= 1.0]
     if high:
         print(
-            "\n  OVER-counted -- conservative, but context is being dropped that\n"
-            "  would have fit:"
+            "\n  OVER-counted -- conservative, but context is being dropped that\n  would have fit:"
         )
         for label, ratio in high:
             print(f"    · {label}: ours is {100 * (ratio - 1):.0f}% above the real count")

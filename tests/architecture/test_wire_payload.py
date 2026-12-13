@@ -28,6 +28,8 @@ from dynaflows.gateway.invoker import build_chat_client
 from dynaflows.graph.prompts import PlanDraft
 from dynaflows.settings import get_settings
 
+pytestmark = pytest.mark.deterministic
+
 _MESSAGES = [("system", "S"), ("human", "U")]
 
 

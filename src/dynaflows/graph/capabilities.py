@@ -78,7 +78,10 @@ CAPABILITIES: tuple[Capability, ...] = (
             "(ADR-025). WRITES files. Use when the user asked for the codebase "
             "to be DIFFERENT, not for it to be explained or audited."
         ),
-        produces="A diff, a test verdict comparing before and after, and the agent's account of what it did.",
+        produces=(
+            "A diff, a test verdict comparing before and after, and the agent's account "
+            "of what it did."
+        ),
         pipeline="write",
     ),
 )

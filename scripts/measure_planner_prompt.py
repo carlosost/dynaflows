@@ -24,10 +24,12 @@ from dynaflows.graph.budgets import SECTION_MAP_BUDGET_TOKENS  # noqa: E402
 from dynaflows.graph.capabilities import render_capabilities  # noqa: E402
 from dynaflows.playbook import get_playbook_repository  # noqa: E402
 from dynaflows.playbook.repository import _FORMAL_RE  # noqa: E402
-from dynaflows.store.source_map import SOURCE_MAP_BUDGET_TOKENS  # noqa: E402
 from dynaflows.playbook.tokens import estimate_tokens  # noqa: E402
 from dynaflows.settings import get_settings  # noqa: E402
-from dynaflows.store.source_map import build_source_map  # noqa: E402
+from dynaflows.store.source_map import (
+    SOURCE_MAP_BUDGET_TOKENS,  # noqa: E402
+    build_source_map,  # noqa: E402
+)
 
 
 def main() -> int:
@@ -51,7 +53,11 @@ def main() -> int:
             estimate_tokens(sections),
             f"{SECTION_MAP_BUDGET_TOKENS:,}",
         ),
-        ("build_source_map()", estimate_tokens(source_map.render()), f"{SOURCE_MAP_BUDGET_TOKENS:,}"),
+        (
+            "build_source_map()",
+            estimate_tokens(source_map.render()),
+            f"{SOURCE_MAP_BUDGET_TOKENS:,}",
+        ),
         ("render_capabilities()", estimate_tokens(capabilities), "n/a"),
     ]
     total = sum(count for _, count, _ in rows)

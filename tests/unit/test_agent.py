@@ -10,7 +10,6 @@ and the exit code are the real ones.
 
 from __future__ import annotations
 
-import json
 import os
 import stat
 import sys
@@ -149,7 +148,8 @@ def test_a_successful_run_is_parsed(tmp_path: Path) -> None:
         ),
     )
     run = ClaudeCodeAgent(AgentOptions(permission_mode="acceptEdits", binary=binary)).run(
-        _Space(tmp_path), "fix it"  # type: ignore[arg-type]
+        _Space(tmp_path),
+        "fix it",  # type: ignore[arg-type]
     )
     assert run.parsed is True
     assert run.usable is True
@@ -166,7 +166,8 @@ def test_the_agents_own_error_flag_is_not_the_exit_code(tmp_path: Path) -> None:
         body="print(json.dumps({'is_error':True,'result':'I could not find the module'}))",
     )
     run = ClaudeCodeAgent(AgentOptions(permission_mode="acceptEdits", binary=binary)).run(
-        _Space(tmp_path), "fix it"  # type: ignore[arg-type]
+        _Space(tmp_path),
+        "fix it",  # type: ignore[arg-type]
     )
     assert run.exit_code == 0
     assert run.reported_error is True
@@ -177,7 +178,8 @@ def test_unparseable_output_keeps_the_run_and_says_it_is_unparsed(tmp_path: Path
     """A completed, paid-for agent run must not be lost to a parsing detail."""
     binary = _fake_claude(tmp_path, body="print('not json at all')")
     run = ClaudeCodeAgent(AgentOptions(permission_mode="acceptEdits", binary=binary)).run(
-        _Space(tmp_path), "fix it"  # type: ignore[arg-type]
+        _Space(tmp_path),
+        "fix it",  # type: ignore[arg-type]
     )
     assert run.parsed is False
     assert run.cost_usd is None
@@ -193,7 +195,8 @@ def test_a_trailing_result_object_is_found_among_preamble_lines(tmp_path: Path) 
         ),
     )
     run = ClaudeCodeAgent(AgentOptions(permission_mode="acceptEdits", binary=binary)).run(
-        _Space(tmp_path), "fix it"  # type: ignore[arg-type]
+        _Space(tmp_path),
+        "fix it",  # type: ignore[arg-type]
     )
     assert run.parsed is True
     assert run.result_text == "done"
@@ -211,9 +214,9 @@ def test_a_missing_binary_is_reported_not_raised(tmp_path: Path) -> None:
 def test_a_hanging_agent_times_out(tmp_path: Path) -> None:
     """The failure a wrong --permission-mode produces: a prompt nobody answers."""
     binary = _fake_claude(tmp_path, body="import time; time.sleep(30)")
-    run = ClaudeCodeAgent(
-        AgentOptions(permission_mode="manual", binary=binary, timeout_s=1)
-    ).run(_Space(tmp_path), "fix it")  # type: ignore[arg-type]
+    run = ClaudeCodeAgent(AgentOptions(permission_mode="manual", binary=binary, timeout_s=1)).run(
+        _Space(tmp_path), "fix it"
+    )  # type: ignore[arg-type]
     assert run.timed_out is True
     assert run.usable is False
 
@@ -223,7 +226,8 @@ def test_the_agent_runs_inside_the_worktree(tmp_path: Path) -> None:
     work.mkdir()
     binary = _fake_claude(tmp_path, body="print(json.dumps({'result': os.getcwd()}))")
     run = ClaudeCodeAgent(AgentOptions(permission_mode="acceptEdits", binary=binary)).run(
-        _Space(work), "fix it"  # type: ignore[arg-type]
+        _Space(work),
+        "fix it",  # type: ignore[arg-type]
     )
     assert os.path.realpath(run.result_text) == os.path.realpath(str(work))
 
@@ -232,7 +236,8 @@ def test_the_brief_reaches_the_agent_intact(tmp_path: Path) -> None:
     binary = _fake_claude(tmp_path, body="print(json.dumps({'result': sys.argv[-1]}))")
     brief = 'multi\nline "brief" with `backticks`'
     run = ClaudeCodeAgent(AgentOptions(permission_mode="acceptEdits", binary=binary)).run(
-        _Space(tmp_path), brief  # type: ignore[arg-type]
+        _Space(tmp_path),
+        brief,  # type: ignore[arg-type]
     )
     assert run.result_text == brief
 
@@ -259,7 +264,8 @@ def test_a_not_logged_in_agent_is_unavailable_not_a_failed_change(tmp_path: Path
         ),
     )
     run = ClaudeCodeAgent(AgentOptions(permission_mode="acceptEdits", binary=binary)).run(
-        _Space(tmp_path), "fix it"  # type: ignore[arg-type]
+        _Space(tmp_path),
+        "fix it",  # type: ignore[arg-type]
     )
     assert run.parsed is True
     assert run.usable is False
@@ -290,7 +296,8 @@ def test_an_agent_that_tried_and_failed_is_not_unavailable(tmp_path: Path) -> No
         body="print(json.dumps({'is_error':True,'result':'the module does not exist'}))",
     )
     run = ClaudeCodeAgent(AgentOptions(permission_mode="acceptEdits", binary=binary)).run(
-        _Space(tmp_path), "fix it"  # type: ignore[arg-type]
+        _Space(tmp_path),
+        "fix it",  # type: ignore[arg-type]
     )
     assert run.usable is False
     assert run.unavailable is False
@@ -299,7 +306,8 @@ def test_an_agent_that_tried_and_failed_is_not_unavailable(tmp_path: Path) -> No
 def test_a_successful_run_is_neither_failed_nor_unavailable(tmp_path: Path) -> None:
     binary = _fake_claude(tmp_path, body="print(json.dumps({'is_error':False,'result':'done'}))")
     run = ClaudeCodeAgent(AgentOptions(permission_mode="acceptEdits", binary=binary)).run(
-        _Space(tmp_path), "fix it"  # type: ignore[arg-type]
+        _Space(tmp_path),
+        "fix it",  # type: ignore[arg-type]
     )
     assert run.usable is True
     assert run.unavailable is False
@@ -320,11 +328,11 @@ def test_the_measured_mode_is_the_deterministic_one() -> None:
 
 def test_context_reaches_the_system_prompt_and_not_the_brief(tmp_path: Path) -> None:
     """ADR-025: the brief is the exact string a human approved at G1."""
-    binary = _fake_claude(
-        tmp_path, body="print(json.dumps({'result': ' '.join(sys.argv[1:])}))"
-    )
+    binary = _fake_claude(tmp_path, body="print(json.dumps({'result': ' '.join(sys.argv[1:])}))")
     run = ClaudeCodeAgent(AgentOptions(permission_mode="acceptEdits", binary=binary)).run(
-        _Space(tmp_path), "THE BRIEF", context="these files matter"  # type: ignore[arg-type]
+        _Space(tmp_path),
+        "THE BRIEF",
+        context="these files matter",  # type: ignore[arg-type]
     )
     assert "--append-system-prompt these files matter" in run.result_text
     assert run.result_text.endswith("THE BRIEF")
@@ -333,9 +341,7 @@ def test_context_reaches_the_system_prompt_and_not_the_brief(tmp_path: Path) -> 
 def test_context_is_appended_to_a_configured_system_prompt_not_replacing_it(
     tmp_path: Path,
 ) -> None:
-    binary = _fake_claude(
-        tmp_path, body="print(json.dumps({'result': ' '.join(sys.argv[1:])}))"
-    )
+    binary = _fake_claude(tmp_path, body="print(json.dumps({'result': ' '.join(sys.argv[1:])}))")
     options = AgentOptions(
         permission_mode="acceptEdits", binary=binary, append_system_prompt="follow the playbook"
     )
@@ -379,7 +385,8 @@ def test_the_real_oauth_expiry_payload_is_unavailable(tmp_path: Path) -> None:
         ),
     )
     run = ClaudeCodeAgent(AgentOptions(permission_mode="acceptEdits", binary=binary)).run(
-        _Space(tmp_path), "fix it"  # type: ignore[arg-type]
+        _Space(tmp_path),
+        "fix it",  # type: ignore[arg-type]
     )
     assert run.unavailable is True
     assert run.usable is False
@@ -398,7 +405,8 @@ def test_an_auth_failure_with_unfamiliar_wording_is_still_unavailable(
         ),
     )
     run = ClaudeCodeAgent(AgentOptions(permission_mode="acceptEdits", binary=binary)).run(
-        _Space(tmp_path), "fix it"  # type: ignore[arg-type]
+        _Space(tmp_path),
+        "fix it",  # type: ignore[arg-type]
     )
     assert run.spent_nothing is True
     assert run.unavailable is True
@@ -418,7 +426,8 @@ def test_an_agent_that_burned_tokens_and_failed_is_not_unavailable(
         ),
     )
     run = ClaudeCodeAgent(AgentOptions(permission_mode="acceptEdits", binary=binary)).run(
-        _Space(tmp_path), "fix it"  # type: ignore[arg-type]
+        _Space(tmp_path),
+        "fix it",  # type: ignore[arg-type]
     )
     assert run.spent_nothing is False
     assert run.unavailable is False
@@ -441,7 +450,8 @@ def test_a_turn_spent_before_hitting_an_auth_wall_is_still_unavailable(
         ),
     )
     run = ClaudeCodeAgent(AgentOptions(permission_mode="acceptEdits", binary=binary)).run(
-        _Space(tmp_path), "fix it"  # type: ignore[arg-type]
+        _Space(tmp_path),
+        "fix it",  # type: ignore[arg-type]
     )
     assert run.spent_nothing is False
     assert run.unavailable is True
@@ -456,7 +466,8 @@ def test_a_successful_run_is_never_unavailable(tmp_path: Path) -> None:
         ),
     )
     run = ClaudeCodeAgent(AgentOptions(permission_mode="acceptEdits", binary=binary)).run(
-        _Space(tmp_path), "b"  # type: ignore[arg-type]
+        _Space(tmp_path),
+        "b",  # type: ignore[arg-type]
     )
     assert run.unavailable is False
     assert run.usable is True

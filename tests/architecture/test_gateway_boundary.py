@@ -125,7 +125,7 @@ def test_the_editor_module_may_spawn_and_is_the_only_one_outside_the_executor() 
     reason: if the editor launch ever moves back into `cli.py`, this fails
     rather than leaving a name in an allowlist that no longer earns it.
     """
-    assert SPAWN_MODULES == {"editing.py"}
+    assert {"editing.py"} == SPAWN_MODULES
     editing = PROJECT_ROOT / "src" / "dynaflows" / "editing.py"
     assert "import subprocess" in editing.read_text(encoding="utf-8")
     assert check_file(editing, PROJECT_ROOT) == []

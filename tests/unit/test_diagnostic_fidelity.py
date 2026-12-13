@@ -20,6 +20,8 @@ from dynaflows.gateway.invoker import langchain_response_format, raw_completion
 from dynaflows.graph.prompts import EnhancedPrompt, PlanDraft
 from dynaflows.settings import get_settings
 
+pytestmark = pytest.mark.deterministic
+
 
 @pytest.mark.parametrize("schema", [EnhancedPrompt, PlanDraft])
 def test_response_format_is_wire_shaped_not_a_class(schema: type) -> None:

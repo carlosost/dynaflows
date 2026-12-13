@@ -110,9 +110,7 @@ def concerns_about(raw_prompt: str, brief: str) -> list[str]:
         )
 
     dropped = [
-        identifier
-        for identifier in _identifiers(raw)
-        if identifier.lower() not in written.lower()
+        identifier for identifier in _identifiers(raw) if identifier.lower() not in written.lower()
     ]
     if dropped:
         shown = ", ".join(dropped[:8])
@@ -123,9 +121,7 @@ def concerns_about(raw_prompt: str, brief: str) -> list[str]:
     # A dropped prohibition does not make the agent fail to do something; it
     # makes the agent do the thing that was ruled out.
     for sentence in _prohibitions(raw):
-        marker = next(
-            (i for i in _identifiers(sentence) if i.lower() not in written.lower()), None
-        )
+        marker = next((i for i in _identifiers(sentence) if i.lower() not in written.lower()), None)
         if marker is None and _PROHIBITION.search(written):
             continue
         concerns.append(f'a constraint may have been dropped: "{_clip(sentence)}"')

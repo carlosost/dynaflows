@@ -73,7 +73,7 @@ def test_a_light_edit_raises_nothing() -> None:
 
 
 def test_a_short_request_is_not_judged_on_length() -> None:
-    """"fix the login bug" expanded into a real brief is the enhancer working.
+    """ "fix the login bug" expanded into a real brief is the enhancer working.
     Flagging the reverse case on a two-line request would fire constantly."""
     assert not any(
         "shorter" in c for c in concerns_about("fix the login bug", "Fix the bug in login.")

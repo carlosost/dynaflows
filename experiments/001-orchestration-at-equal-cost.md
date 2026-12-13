@@ -1,6 +1,6 @@
 # Experiment 001: does orchestration find more real bugs than one agent at the same cost?
 
-**Status:** planned, 2026-12-13. Nothing has been run. Numbers marked *proposed* are settled at step 4,
+**Status:** step 0 done, 2026-12-13. No arm has been run. Numbers marked *proposed* are settled at step 4,
 before the full run, and not changed after it starts.
 
 ## The question
@@ -73,7 +73,7 @@ cut to 5 as well, by a rule written in code: most runs agreeing first, then best
 
 | # | Step | Done when | Stop or change if |
 |---|---|---|---|
-| 0 | **Fix the instrument.** `calibrate --runs N` must reach the provider N times. Get `make check` green | A test fails on today's code and passes after: 3 runs, 3 provider calls | |
+| 0 ✅ | **Fix the instrument.** `calibrate --runs N` must reach the provider N times. Get `make check` green | A test fails on today's code and passes after: 3 runs, 3 provider calls | |
 | 1 | **Check the meter.** One S and one W on one task | `total_cost_usd` is confirmed to include workflow subagents, and isolation holds | Cost excludes subagents: count tokens from the transcripts |
 | 2 | **Write the manifest.** K1 to K5 and candidates, with ranges and patterns | Tests assert every range against the source at its commit, and that each fix commit touches it | Fewer than 5 survive: find more before continuing |
 | 3 | **Pilot S** once per package, 4 runs | S finds between 20% and 80% of known bugs | Outside that range: change the model once, then stop if it is still outside. The tasks cannot tell the arms apart |

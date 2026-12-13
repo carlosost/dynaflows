@@ -50,8 +50,6 @@ from dynaflows.graph import planner as planning
 from dynaflows.graph import synthesis as synth
 from dynaflows.graph.budgets import SECTION_MAP_BUDGET_TOKENS, worker_context_budget
 from dynaflows.graph.capabilities import render_capabilities
-from dynaflows.graph.fidelity import concerns_about
-from dynaflows.graph.gates import gate_outcome
 from dynaflows.graph.deps import (
     auto_approved,
     enhancement_wanted,
@@ -60,15 +58,17 @@ from dynaflows.graph.deps import (
     source_root_from,
     store_from,
 )
+from dynaflows.graph.fidelity import concerns_about
+from dynaflows.graph.gates import gate_outcome
 from dynaflows.graph.grounding import Grounding
 from dynaflows.graph.prompts import (  # noqa: I001
     ANSWER_SYSTEM,
     ENHANCER_SYSTEM,
     NOT_ENHANCED,
     PLANNER_SYSTEM,
-    WRITE_PLANNER_SYSTEM,
     SYNTHESIZER_SYSTEM,
     WORKER_SYSTEM,
+    WRITE_PLANNER_SYSTEM,
     AnswerReport,
     EnhancedPrompt,
     Finding,
