@@ -81,6 +81,8 @@ select = ["E", "F", "I", "UP", "B", "SIM", "TID"]
 # cheap second line of defence for everywhere else.
 "src/dynaflows/gateway/*" = ["TID251"]
 "tests/architecture/*" = ["TID251"]
+# Snippets of code held in strings, each run whole in its own process.
+"experiments/001/reproduce.py" = ["E501"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "openai".msg = "ADR-010: provider SDKs are imported only inside src/dynaflows/gateway/."

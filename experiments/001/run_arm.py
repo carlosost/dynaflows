@@ -13,13 +13,15 @@ from __future__ import annotations
 import io
 import json
 import os
-import re
 import subprocess
 import sys
 import tarfile
 import time
 from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from score import spans  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -43,6 +45,48 @@ def export(commit: str, into: Path) -> None:
         tar.extractall(into, filter="data")
 
 
+def log_tools(into: Path) -> dict[str, Any]:
+    """A hook that writes down every tool call, subagents' included.
+
+    The stream shows the main agent's calls only, and "what did the subagents
+    open" has to be answerable for every run. It returns nothing, so it changes
+    neither the permission decision nor the context.
+    """
+    hook = {"type": "command", "command": f"cat >> '{into}'"}
+    return {"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [hook]}]}}
+
+
+def tool_calls(out: Path) -> list[dict[str, Any]]:
+    """Parsed one object at a time: parallel agents append to one file, and
+    nothing promises a newline between two of them."""
+    log = out / "tools.jsonl"
+    text = log.read_text() if log.exists() else ""
+    calls: list[dict[str, Any]] = []
+    at = 0
+    while (at := text.find("{", at)) != -1:
+        call, at = json.JSONDecoder().raw_decode(text, at)
+        calls.append(call)
+    return calls
+
+
+def outside(out: Path) -> list[str]:
+    """Paths a tool was pointed at that are not inside the export."""
+    work = (out / "work").resolve()
+    bad: list[str] = []
+    for call in tool_calls(out):
+        given = call.get("tool_input", {})
+        targets = [given.get("file_path"), given.get("path")]
+        if call["tool_name"] == "Glob":
+            # Only the fixed part of a pattern can leave the directory.
+            targets.append(str(given.get("pattern", "")).split("*")[0])
+        bad += [
+            f"{call['tool_name']} {target}"
+            for target in targets
+            if target and not (work / target).resolve().is_relative_to(work)
+        ]
+    return bad
+
+
 def clean_env() -> dict[str, str]:
     """No settings inherited from a surrounding Claude Code session.
 
@@ -54,7 +98,7 @@ def clean_env() -> dict[str, str]:
     return env
 
 
-def main(arm: str, package: str, commit: str, out: Path) -> int:
+def main(arm: str, package: str, commit: str, out: Path, cap_usd: str = BUDGET_USD) -> int:
     work = out / "work"
     export(commit, work)
     schema = json.loads((HERE / "findings.schema.json").read_text())
@@ -73,7 +117,8 @@ def main(arm: str, package: str, commit: str, out: Path) -> int:
         "claude", "--print", "--verbose", "--output-format", "stream-json",
         "--restricted", "--strict-mcp-config",
         "--tools", ",".join(tools), "--allowedTools", ",".join(tools),
-        "--model", MODEL, "--effort", EFFORT, "--max-budget-usd", BUDGET_USD,
+        "--settings", json.dumps(log_tools(out / "tools.jsonl")),
+        "--model", MODEL, "--effort", EFFORT, "--max-budget-usd", cap_usd,
     ]  # fmt: skip
     if arm != "W":
         command += ["--json-schema", json.dumps(schema)]
@@ -146,6 +191,8 @@ def collect(out: Path) -> dict[str, Any]:
         "main_loop_usage": [r["usage"] for r in results],
         "reports": reports,
         "findings": merge(reports),
+        "tool_calls": len(tool_calls(out)),
+        "outside_the_export": outside(out),
     }
 
 
@@ -160,28 +207,19 @@ def merge(reports: list[list[dict[str, str]]]) -> list[dict[str, Any]]:
     groups: list[dict[str, Any]] = []
     for index, report in enumerate(reports):
         for rank, finding in enumerate(report[:MAX_FINDINGS]):
-            start, end = span(finding["lines"])
+            here = spans(finding["lines"])
             for group in groups:
-                if (
-                    group["finding"]["file"] == finding["file"]
-                    and start <= group["end"]
-                    and end >= group["start"]
+                if group["finding"]["file"] == finding["file"] and any(
+                    a <= d and b >= c for a, b in here for c, d in group["spans"]
                 ):
                     group["by"].add(index)
                     if rank < group["rank"]:
                         group.update(rank=rank, finding=finding)
                     break
             else:
-                groups.append(
-                    {"finding": finding, "start": start, "end": end, "by": {index}, "rank": rank}
-                )
+                groups.append({"finding": finding, "spans": here, "by": {index}, "rank": rank})
     groups.sort(key=lambda g: (-len(g["by"]), g["rank"]))
     return [{**g["finding"], "agreed_by": len(g["by"])} for g in groups[:MAX_FINDINGS]]
-
-
-def span(lines: str) -> tuple[int, int]:
-    numbers = [int(n) for n in re.findall(r"\d+", lines)]
-    return (numbers[0], numbers[-1]) if numbers else (0, 0)
 
 
 if __name__ == "__main__":

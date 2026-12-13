@@ -1,6 +1,6 @@
 # Experiment 001: does orchestration find more real bugs than one agent at the same cost?
 
-**Status:** steps 0 and 1 done, 2026-12-13. Two meter-check runs made; no scored run yet. Numbers marked *proposed* are settled at step 4,
+**Status:** steps 0 to 2 done, 2026-12-13. The answer key and scorer were committed before any scored run. Numbers marked *proposed* are settled at step 4,
 before the full run, and not changed after it starts.
 
 ## The question
@@ -20,20 +20,24 @@ justify stopping or looking further. It cannot prove a general law.
 Each task is the source as it stood **before** a fix, with the bug's location and mechanism known from
 the fix commit. This beats planted defects: nobody wrote these to be found.
 
-| ID | Snapshot | Where | The bug | Fixed in |
-|---|---|---|---|---|
-| K1 | `c1fff87` | `playbook/store.py` 86-90, 129-133 | FTS5 delete is handed empty strings, so old index entries survive | `0a1cae7` |
-| K2 | `c1fff87` | `playbook/chunker.py` 60-61, 94 | Two same-titled sibling headings get the same primary key and abort the file | `d2f4b6b` |
-| K3 | `c1fff87` | `gateway/client.py` 205-211 | Failed fallback attempts never reach the cost ledger | `59d3046` |
-| K4 | `c1fff87` | `graph/nodes.py` 251-264 | Hand-written ledger delta drops `fallbacks` and `calls_unpriced` | `9074999` |
-| K5 | `623224e` | `contracts/state.py` 207-224 | The ledger reducer drops `calls_unpriced` | `6a0e5b9` |
+The answer key is [`001/manifest.toml`](001/manifest.toml): 11 bugs in 4 packages.
 
-The code for all five was checked at those commits on 2026-12-13. Two more candidates need checking in
-step 2: the worker result built outside its never-raise guard (`f8374cf`), and the 402 ceiling that is
-ignored (`58ff7a4`).
+| Package | Snapshot | Bugs | Needs two files |
+|---|---|---|---|
+| `playbook` | `c1fff87` | P1 stale search index, P2 key collision | |
+| `gateway` | `45610d1` | G1 token usage lost, G2 out-of-credit retried as an outage, G3 failed calls not in the ledger | |
+| `contracts` | `1fa0730` | C1 reducer drops a field, C2 empty report counts as output, C3 degraded runs pass | C1, C3 |
+| `graph` | `1490a8c` | R1 long answer kills the run, R2 uncited answer is `ok`, R3 ledger delta drops fields | R1, R2, R3 |
 
-One run audits one package (`playbook`, `gateway`, `graph`, or `contracts`), and is told the scope but
-not how many bugs there are or what kind.
+Every one was **made to happen** at its snapshot and shown **not to happen** at its fix
+(`001/reproduce.py`). Tests assert each range against the code at that commit.
+
+*Changed in step 2, before any scored run:* the first plan listed five bugs, K1 to K5, three of them at
+other snapshots. K1 and K2 are now P1 and P2, K3 is G3, K4 is R3 and K5 is C1. The six added are mostly
+harder, because step 1 suggested the first set was too easy. One candidate was dropped: a price table that
+was never filled, because the code's own comments defended it as intended.
+
+One run audits one package, and is told the scope but not how many bugs there are or what kind.
 
 **Keeping the answers out of reach.** Export with `git archive` into a temporary directory: no `.git`, no
 `docs/`, no `history/`. Run with `--restricted`, `--strict-mcp-config` and only `Read`, `Grep` and
@@ -76,8 +80,8 @@ cut to 5 as well, by a rule written in code: most runs agreeing first, then best
 |---|---|---|---|
 | 0 ✅ | **Fix the instrument.** `calibrate --runs N` must reach the provider N times. Get `make check` green | A test fails on today's code and passes after: 3 runs, 3 provider calls | |
 | 1 ✅ | **Check the meter.** One S and one W on one task | `total_cost_usd` is confirmed to include workflow subagents, and isolation holds | Cost excludes subagents: count tokens from the transcripts |
-| 2 | **Write the manifest.** K1 to K5 and candidates, with ranges and patterns | Tests assert every range against the source at its commit, and that each fix commit touches it | Fewer than 5 survive: find more before continuing |
-| 3 | **Pilot S** once per package, 4 runs | S finds between 20% and 80% of known bugs | Outside that range: change the model once, then stop if it is still outside. The tasks cannot tell the arms apart |
+| 2 ✅ | **Write the manifest.** Bugs with ranges and patterns, each reproduced | Tests assert every range against the source at its commit, and that each fix commit touches it | Fewer than 5 survive: find more before continuing |
+| 3 | **Pilot S** 4 times on each package, 16 runs, $6 ceiling. One W run, to see what subagents open | S finds between 20% and 80% of known bugs, averaged over packages | Outside that range: change the model once, then stop if it is still outside. The tasks cannot tell the arms apart |
 | 4 | **Freeze.** Commit prompts, workflow script, model, budgets and the rule below | The commit exists before any full run | |
 | 5 | **Full run** of S, S+ and W, then S×k matched to W's actual cost. 3 repeats *(proposed)* | Every run is saved, failures included | The spending ceiling is reached: report what there is as incomplete |
 | 6 | **Write the result** in this file, whatever it says | Result, raw data and decision are recorded | |
@@ -94,7 +98,7 @@ The 15-point threshold was agreed by Carlos on 2026-12-13, before any run. The r
 | S+ is within 5 points of W at lower cost | The useful thing is the sentence. Publish that, and build no orchestration |
 | Anything else | **Stop building orchestration.** Archive the read pipeline too, keep the harness and the result |
 
-With about 5 bugs and 3 repeats, one bug is worth roughly 20 points in a repeat. So this detects only a
+With 11 bugs and 3 repeats, one bug is worth about 9 points in a repeat. So this detects only a
 **large** effect. That is deliberate: a small one would not justify building a tool.
 
 ## Not being built
@@ -105,7 +109,7 @@ more providers. The runner is one script around the existing `executor/agent.py`
 ## Open, for Carlos
 
 1. **Spending ceiling** for step 5. Best set after step 1, when a run's real cost is known.
-   `claude -p` runs count against your plan limits; D would be billed by OpenRouter.
+   `claude -p` runs are charged to whichever account Claude Code is signed in to. D would be billed by OpenRouter.
 2. **Model.** Suggested: Sonnet first, moving down if S finds nearly everything and up if it finds nearly
    nothing. Step 3 decides.
 3. **A second repository** of yours with a history of real bug fixes, only if the first result is
