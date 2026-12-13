@@ -1,6 +1,6 @@
 # Experiment 001: does orchestration find more real bugs than one agent at the same cost?
 
-**Status:** steps 0 to 2 done, 2026-12-13. The answer key and scorer were committed before any scored run. Numbers marked *proposed* are settled at step 4,
+**Status:** steps 0 to 3 done, 2026-12-13. The pilot passed its gate. Next is step 4, the freeze. Numbers marked *proposed* are settled at step 4,
 before the full run, and not changed after it starts.
 
 ## The question
@@ -81,7 +81,7 @@ cut to 5 as well, by a rule written in code: most runs agreeing first, then best
 | 0 ✅ | **Fix the instrument.** `calibrate --runs N` must reach the provider N times. Get `make check` green | A test fails on today's code and passes after: 3 runs, 3 provider calls | |
 | 1 ✅ | **Check the meter.** One S and one W on one task | `total_cost_usd` is confirmed to include workflow subagents, and isolation holds | Cost excludes subagents: count tokens from the transcripts |
 | 2 ✅ | **Write the manifest.** Bugs with ranges and patterns, each reproduced | Tests assert every range against the source at its commit, and that each fix commit touches it | Fewer than 5 survive: find more before continuing |
-| 3 | **Pilot S** 4 times on each package, 16 runs, $6 ceiling. One W run, to see what subagents open | S finds between 20% and 80% of known bugs, averaged over packages | Outside that range: change the model once, then stop if it is still outside. The tasks cannot tell the arms apart |
+| 3 ✅ | **Pilot S** 4 times on each package, 16 runs, $6 ceiling. One W run, to see what subagents open | S finds between 20% and 80% of known bugs, averaged over packages | Outside that range: change the model once, then stop if it is still outside. The tasks cannot tell the arms apart |
 | 4 | **Freeze.** Commit prompts, workflow script, model, budgets and the rule below | The commit exists before any full run | |
 | 5 | **Full run** of S, S+ and W, then S×k matched to W's actual cost. 3 repeats *(proposed)* | Every run is saved, failures included | The spending ceiling is reached: report what there is as incomplete |
 | 6 | **Write the result** in this file, whatever it says | Result, raw data and decision are recorded | |
@@ -162,6 +162,57 @@ written: change the model once, then stop.
 Both arms also reported a real bug nobody had recorded: an underlined Markdown heading leaks its `=====`
 line into the chunk body (`playbook/chunker.py`). It was reproduced on current code and is **not** added
 to the task list, because a bug found by an arm would favour that arm.
+
+## Step 3 result: the tasks can tell arms apart (2026-12-13)
+
+**S found 38.5% of known bugs, averaged over packages. The gate was 20% to 80%, so it passes**, with Sonnet
+5.5 at medium effort and no model change. 16 S runs and one W run cost $2.25 of the $6 ceiling. The answer
+key and scorer were committed first (`ea908c8`) and were not changed afterwards. Scores and raw output:
+`001/results/step-3/`.
+
+| Package | S recall | Found, out of 4 runs | Mean cost |
+|---|---|---|---|
+| `playbook` | 88% | P1 4, P2 3 | $0.08 |
+| `gateway` | 33% | G1 4, G2 0, G3 0 | $0.12 |
+| `contracts` | 33% | C1 4, C2 0, C3 0 | $0.07 |
+| `graph` | 0% | R1 0, R2 0, R3 0 | $0.25 |
+
+**The average hides the shape.** A bug was either found nearly every time or never: four bugs in 15 of 16
+chances, and seven bugs in 0 of 28. Two consequences for step 5:
+
+- **Repeating S adds almost nothing.** The four pilot runs merged score 41.7%, against 38.5% for one. So
+  S×k will probably sit near 42%, and W wins only by finding some of the seven bugs S never finds.
+- **The threshold is about two such bugs.** One more bug in a three-bug package moves the average by 8
+  points.
+
+**Isolation.** No tool call in any of the 17 runs pointed outside the export. That now includes W's
+subagents, whose calls are logged by a hook; this was the gap left by step 1. The corrected W path worked
+live. No finding in any run had an invented quote.
+
+**The one W run**, on `contracts`, found C1 and nothing else in the key, as S did, at 3.1 times the cost. It
+is one run and is not evidence either way.
+
+**One near miss**, left unscored: a run explained P2 correctly and cited the wrong line of the right file.
+
+### What the score does not show
+
+S's other findings were often real. Two were reproduced on **current** code and are not in the key:
+
+1. **The circuit breaker never closes again.** Its default clock always returns 0.0 (`gateway/breaker.py`),
+   so after three failures a model is skipped until the process ends.
+2. **The JSON repair call sends the original question where the broken output belongs**
+   (`gateway/client.py`, `_repair_request`). The bad output reaches the model only as the excerpt inside
+   the validation error.
+
+So "recall of known bugs" understates how useful a run is. It remains the measure because it can be scored
+without a judge and treats every arm the same.
+
+### Rules for step 4 that this result makes necessary
+
+- **Do not tune W to the seven missed bugs.** They are known now. W's three lens texts stay as committed in
+  `6316077`, before this pilot.
+- **The primary measure is recall averaged over the four packages**, as used here.
+- **Pilot runs are not reused.** Step 5 runs S again.
 
 ## Result
 

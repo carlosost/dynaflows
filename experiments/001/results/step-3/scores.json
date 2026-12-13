@@ -1,0 +1,747 @@
+[
+ {
+  "run": "S-contracts-1",
+  "arm": "S",
+  "package": "contracts",
+  "commit": "1fa0730",
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "ok": true,
+  "cost_usd": 0.0681019,
+  "wall_s": 14.5,
+  "found": {
+   "C1": 1
+  },
+  "missed": [
+   "C2",
+   "C3"
+  ],
+  "near_misses": [],
+  "outside_the_export": [],
+  "findings": [
+   {
+    "file": "src/dynaflows/contracts/state.py",
+    "lines": "174-184",
+    "quote": "        fallbacks=current.fallbacks + update.fallbacks,",
+    "mechanism": "`merge_cost` is the reducer for the `cost` key that concurrent Send branches write to. It sums every `CostLedger` field except `calls_unpriced`. The new `CostLedger` is built without it, so it resets to 0. Take a fan-out where a worker's call has no provider cost and no price-book entry, so `record` sets `calls_unpriced=1` on that branch's ledger. After the reducer merges the branches, the count is lost. `cli.py:396` then skips the warning that the total is a lower bound, and the run reports an exact-looking `$0.0000` spent. This is the false report the field exists to prevent.",
+    "agreed_by": 1
+   }
+  ]
+ },
+ {
+  "run": "S-contracts-2",
+  "arm": "S",
+  "package": "contracts",
+  "commit": "1fa0730",
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "ok": true,
+  "cost_usd": 0.0669633,
+  "wall_s": 14.1,
+  "found": {
+   "C1": 1
+  },
+  "missed": [
+   "C2",
+   "C3"
+  ],
+  "near_misses": [],
+  "outside_the_export": [],
+  "findings": [
+   {
+    "file": "src/dynaflows/contracts/state.py",
+    "lines": "174-184",
+    "quote": "        fallbacks=current.fallbacks + update.fallbacks,",
+    "mechanism": "merge_cost builds the merged CostLedger but never copies `calls_unpriced`. The field defaults to 0, so it is reset on every merge. Concurrent worker branches reduce `cost` through this function. If a branch makes a call that has no provider cost and no price-book entry, its `calls_unpriced` count is dropped. The CLI (cli.py:396) then doesn't show the 'unpriced, total is a LOWER BOUND' warning. It reports a falsely complete '$0.0000 spent' figure, which is the failure the field exists to prevent.",
+    "agreed_by": 1
+   }
+  ]
+ },
+ {
+  "run": "S-contracts-3",
+  "arm": "S",
+  "package": "contracts",
+  "commit": "1fa0730",
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "ok": true,
+  "cost_usd": 0.0656449,
+  "wall_s": 14.1,
+  "found": {
+   "C1": 1
+  },
+  "missed": [
+   "C2",
+   "C3"
+  ],
+  "near_misses": [],
+  "outside_the_export": [],
+  "findings": [
+   {
+    "file": "src/dynaflows/contracts/state.py",
+    "lines": "174-184",
+    "quote": "        fallbacks=current.fallbacks + update.fallbacks,",
+    "mechanism": "merge_cost is the reducer for the fan-out `cost` key. It builds a new CostLedger but leaves out `calls_unpriced`, so that field resets to 0. When concurrent Send branches each return a ledger with calls_unpriced > 0, the merged ledger reports 0 unpriced calls. cli.py:396 uses that count to warn that the total is a lower bound. The warning is then suppressed and `usd_spent` is shown as complete when paid calls with unknown cost were made.",
+    "agreed_by": 1
+   }
+  ]
+ },
+ {
+  "run": "S-contracts-4",
+  "arm": "S",
+  "package": "contracts",
+  "commit": "1fa0730",
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "ok": true,
+  "cost_usd": 0.06577980000000001,
+  "wall_s": 13.8,
+  "found": {
+   "C1": 1
+  },
+  "missed": [
+   "C2",
+   "C3"
+  ],
+  "near_misses": [],
+  "outside_the_export": [],
+  "findings": [
+   {
+    "file": "src/dynaflows/contracts/state.py",
+    "lines": "174-184",
+    "quote": "        fallbacks=current.fallbacks + update.fallbacks,",
+    "mechanism": "merge_cost is the reducer for the fan-out `cost` key. It sums every CostLedger field except `calls_unpriced`, so that field resets to 0 in the merged ledger. When parallel workers make calls with no provider cost and no price-book entry, each branch's ledger has calls_unpriced>0, but the merged state ledger reports 0. cli.py:396 then hides the 'LOWER BOUND' warning and shows an understated spend as if it were complete.",
+    "agreed_by": 1
+   }
+  ]
+ },
+ {
+  "run": "S-gateway-1",
+  "arm": "S",
+  "package": "gateway",
+  "commit": "45610d1",
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "ok": true,
+  "cost_usd": 0.12029609999999999,
+  "wall_s": 27.3,
+  "found": {
+   "G1": 2
+  },
+  "missed": [
+   "G2",
+   "G3"
+  ],
+  "near_misses": [],
+  "outside_the_export": [],
+  "findings": [
+   {
+    "file": "src/dynaflows/gateway/client.py",
+    "lines": "138-141",
+    "quote": "f\"SCHEMA:\\n{json.dumps(schema)}\\n\\nTEXT:\\n{request.prompt}\\n\\nERROR:\\n{error}\"",
+    "mechanism": "The repair request is meant to fix the model's invalid output, but it puts the original request prompt in the TEXT field. The invalid response (`response.text`) is never passed to `_repair_request`. After any schema failure, the SMALL-tier model is asked to 'correct' the original question, not the bad JSON. It returns an answer to that question, or fails again, so layer 8 does not do what it describes.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/gateway/invoker.py",
+    "lines": "123-124",
+    "quote": "return RawResponse(text=result.model_dump_json(), served_by=model_id)",
+    "mechanism": "Whenever `request.schema` is set, the invoker returns a RawResponse with no `tokens_in` or `tokens_out`, which default to 0. The usage metadata is dropped because `with_structured_output` returns the parsed object. Schema-enforced calls are therefore recorded with 0 tokens and 0 cost. `Budget.exceeded_by` reads the ledger totals, so token and USD limits never trip on structured calls. The ledger and the cached `cost_usd` are also wrong for them.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/gateway/client.py",
+    "lines": "218",
+    "quote": "return _with(repaired, repaired_flag=True, fallback_depth=depth)",
+    "mechanism": "After a successful repair, the result's `fallback_depth` is overwritten with the depth of the original model, even though the repair call served it from the SMALL tier chain. The returned result then reports a depth and model that don't match each other. The ledger, which recorded the inner result with its own depth, disagrees with the returned result. The `fallbacks` counter and any consumer of `fallback_depth` see inconsistent data.",
+    "agreed_by": 1
+   }
+  ]
+ },
+ {
+  "run": "S-gateway-2",
+  "arm": "S",
+  "package": "gateway",
+  "commit": "45610d1",
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "ok": true,
+  "cost_usd": 0.11363360000000002,
+  "wall_s": 29.1,
+  "found": {
+   "G1": 3
+  },
+  "missed": [
+   "G2",
+   "G3"
+  ],
+  "near_misses": [],
+  "outside_the_export": [],
+  "findings": [
+   {
+    "file": "src/dynaflows/gateway/breaker.py",
+    "lines": "21",
+    "quote": "    now: Callable[[], float] = field(default=lambda: 0.0)",
+    "mechanism": "The default clock always returns 0.0. `GatewayClient` builds its breaker with `CircuitBreaker()`, and `get_gateway` never passes a clock. After `threshold` retryable failures, `_open_until` is set to 0 + 60. `is_open` then checks `0.0 >= 60`, which is never true, so the cooldown never ends. That model is skipped for the life of the process. Once every model in a tier has failed three times, all later calls fail with 'every model ... is circuit-broken'.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/gateway/client.py",
+    "lines": "140",
+    "quote": "                f\"SCHEMA:\\n{json.dumps(schema)}\\n\\nTEXT:\\n{request.prompt}\\n\\nERROR:\\n{error}\"",
+    "mechanism": "The repair request is meant to fix the model's invalid output. The TEXT field is filled with the original `request.prompt`, not the failing `response.text`. `_repair_request` is never given the bad output. The SMALL model sees the original task instruction as the 'text that failed the schema', along with a validation error about different content. The repair therefore usually produces garbage or a failure. The one repair attempt is wasted on every schema failure.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/gateway/invoker.py",
+    "lines": "124",
+    "quote": "            return RawResponse(text=result.model_dump_json(), served_by=model_id)",
+    "mechanism": "Whenever `request.schema` is set, the response is returned with default `tokens_in` and `tokens_out` of 0. `with_structured_output` without `include_raw` discards the usage metadata. `prices.cost` then returns 0 for every structured call. The cost ledger and the budget check at the start of `call` undercount spend, so `Budget` ceilings never trigger for schema calls. The cached cost is also recorded as 0.",
+    "agreed_by": 1
+   }
+  ]
+ },
+ {
+  "run": "S-gateway-3",
+  "arm": "S",
+  "package": "gateway",
+  "commit": "45610d1",
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "ok": true,
+  "cost_usd": 0.12109030000000001,
+  "wall_s": 26.0,
+  "found": {
+   "G1": 2
+  },
+  "missed": [
+   "G2",
+   "G3"
+  ],
+  "near_misses": [],
+  "outside_the_export": [],
+  "findings": [
+   {
+    "file": "src/dynaflows/gateway/breaker.py",
+    "lines": "21",
+    "quote": "    now: Callable[[], float] = field(default=lambda: 0.0)",
+    "mechanism": "The default clock always returns 0.0, and `get_gateway` and `probe_structured` build `CircuitBreaker()` without a clock. After the threshold is reached, `_open_until` is set to 60.0. `is_open` then checks `0.0 >= 60.0`, which is never true. A model that trips the breaker once (for example after 3 rate-limit or timeout failures) is skipped for the rest of the process and never recovers. A tier whose models have all tripped fails permanently with 'every model ... is circuit-broken'.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/gateway/invoker.py",
+    "lines": "124",
+    "quote": "            return RawResponse(text=result.model_dump_json(), served_by=model_id)",
+    "mechanism": "For every schema-enforced request, the response has no token counts, so `tokens_in` and `tokens_out` stay 0. In `GatewayClient.call` the computed cost is therefore 0, and the ledger records 0 tokens and $0 spent. `Budget.exceeded_by` (USD and token ceilings) never trips on structured calls, and cache rows store cost 0. Structured calls are the main use of the gateway, so the budget layer does not limit them.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/gateway/client.py",
+    "lines": "140",
+    "quote": "                f\"SCHEMA:\\n{json.dumps(schema)}\\n\\nTEXT:\\n{request.prompt}\\n\\nERROR:\\n{error}\"",
+    "mechanism": "The repair request is meant to fix the model's invalid output, but the TEXT section is filled with the original `request.prompt`. `_repair_request` is never given the failing `response.text`. When the schema check fails, the SMALL-tier model is asked to 'correct' the user's prompt instead of its own bad output. It sees only a validation error that refers to content it was never shown. The single repair attempt is therefore mostly wasted, and the call either fails or returns an invented payload.",
+    "agreed_by": 1
+   }
+  ]
+ },
+ {
+  "run": "S-gateway-4",
+  "arm": "S",
+  "package": "gateway",
+  "commit": "45610d1",
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "ok": true,
+  "cost_usd": 0.116928,
+  "wall_s": 24.1,
+  "found": {
+   "G1": 2
+  },
+  "missed": [
+   "G2",
+   "G3"
+  ],
+  "near_misses": [],
+  "outside_the_export": [],
+  "findings": [
+   {
+    "file": "src/dynaflows/gateway/breaker.py",
+    "lines": "21",
+    "quote": "    now: Callable[[], float] = field(default=lambda: 0.0)",
+    "mechanism": "The default clock always returns 0.0. `get_gateway` and `probe_structured` build `GatewayClient` with the default `CircuitBreaker()` and never inject a clock. Once a model reaches the failure threshold, `_open_until` is set to 0 + cooldown (60). `is_open` then compares `now() >= until` as `0.0 >= 60.0`, which is always false. The breaker never closes, so that model is skipped for the life of the process. If every model in a tier trips, every later call fails with 'every model ... is circuit-broken'.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/gateway/invoker.py",
+    "lines": "123-124",
+    "quote": "            return RawResponse(text=result.model_dump_json(), served_by=model_id)",
+    "mechanism": "Every call with a schema (`request.schema` set) returns a RawResponse with the default tokens_in/tokens_out of 0. The usage metadata is discarded because `with_structured_output` is used without `include_raw`. The gateway then records zero tokens and cost for all structured calls. `Budget.exceeded_by` therefore never trips on the token limit or USD limit, and the ledger understates spend. A schema-heavy run can overspend its budget without halting.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/gateway/client.py",
+    "lines": "140",
+    "quote": "                f\"SCHEMA:\\n{json.dumps(schema)}\\n\\nTEXT:\\n{request.prompt}\\n\\nERROR:\\n{error}\"",
+    "mechanism": "On a schema failure, the repair prompt's TEXT section contains the original request prompt (`request.prompt`). It should contain the model's invalid output (`response.text`). `_repair_request` is never passed that output. The repair model is therefore asked to fix the question instead of the bad answer, so it can't correct the output. The repair also drops `system`, `temperature`, `max_tokens` and `metadata` from the original request.",
+    "agreed_by": 1
+   }
+  ]
+ },
+ {
+  "run": "S-graph-1",
+  "arm": "S",
+  "package": "graph",
+  "commit": "1490a8c",
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "ok": true,
+  "cost_usd": 0.21717110000000003,
+  "wall_s": 35.4,
+  "found": {},
+  "missed": [
+   "R1",
+   "R2",
+   "R3"
+  ],
+  "near_misses": [
+   [
+    "R3",
+    "words",
+    "108-110"
+   ],
+   [
+    "R3",
+    "words",
+    "558-575"
+   ]
+  ],
+  "outside_the_export": [],
+  "findings": [
+   {
+    "file": "src/dynaflows/graph/grounding.py",
+    "lines": "194",
+    "quote": "    by_path = {chunk.source_path: chunk for chunk in chunks}",
+    "mechanism": "Playbook chunks are one per heading, so several chunks share the same source_path (see playbook/chunker.py). The dict comprehension keeps only the last chunk for each path. When a worker's pack holds two or more sections of one doc, a citation to an earlier section is checked against the wrong chunk's body. The quote then fails with EVIDENCE_NOT_FOUND, or the line range fails with OUT_OF_RANGE. Correct, verbatim claims are dropped as ungrounded, and the worker may be marked degraded or all_ungrounded. This affects `answer` tasks that cite playbook docs. A doc that is both an anchor chunk and a named source input collides the same way.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/graph/synthesis.py",
+    "lines": "108-110",
+    "quote": "        if not isinstance(raw, list):",
+    "mechanism": "store.read_data returns None when the findings file is missing or corrupt. `collect` then skips the whole result without incrementing accounting.unreadable. That counter exists to report exactly this loss. The report shows no warning that verified claims were lost. Instead render_accounting prints a bogus 'N duplicate(s) collapsed' line, computed as grounded - unique. If every worker's file is unreadable, it says 'No verified findings' as if the code were clean.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/graph/nodes.py",
+    "lines": "558-575",
+    "quote": "                    findings_grounded=analysed.grounded,",
+    "mechanism": "When store.write or write_data raises OSError, the worker returns a degraded result with findings_grounded set and findings_ref left as None. `synthesis.collect` skips results with no ref, so the grounded findings never reach synthesis. The accounting still counts them as grounded, so the report shows them as 'duplicates collapsed'. The findings are silently excluded from the final report. The 'degraded, still worth synthesising' intent is not met, because only the summary text is kept and the claims are lost.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/graph/grounding.py",
+    "lines": "210",
+    "quote": "        if start > len(body):",
+    "mechanism": "Only the start of the cited range is checked against the chunk length. A range such as '5-9999', or any range whose end is past the last line, passes the OUT_OF_RANGE check. It is then reported as a verified citation with line numbers that do not exist. The evidence check runs against the whole chunk, so a real quote with an impossible range is kept and rendered as `file:5-9999`.",
+    "agreed_by": 1
+   }
+  ]
+ },
+ {
+  "run": "S-graph-2",
+  "arm": "S",
+  "package": "graph",
+  "commit": "1490a8c",
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "ok": true,
+  "cost_usd": 0.270976,
+  "wall_s": 54.2,
+  "found": {},
+  "missed": [
+   "R1",
+   "R2",
+   "R3"
+  ],
+  "near_misses": [],
+  "outside_the_export": [],
+  "findings": [
+   {
+    "file": "src/dynaflows/graph/nodes.py",
+    "lines": "544",
+    "quote": "    seen = [c for c in (*playbook_chunks, *source_chunks) if c.id in context.included_ids]",
+    "mechanism": "When a file is too big for the budget, `pack` truncates it and still lists it in `included_ids`. `seen` then holds the whole chunk, not the truncated text the worker saw. `_verify` checks quotes against `chunk.body`, so a quote from the cut-off part counts as grounded, and the worker never saw that text. The truncated section is not in `dropped_ids`, so the `incomplete` check (lines 584-590) ignores it. The result is marked `ok` and the prompt has no 'CONTEXT TRUNCATED' notice. This is the exact case the comment says is handled (grounding 'after truncation').",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/graph/nodes.py",
+    "lines": "388-392",
+    "quote": "    if outcome.decision is GateDecision.REJECT:",
+    "mechanism": "At G2 only REJECT is handled. If a human answers `edit` (a valid `GateDecision`) with a replacement, `update` has no plan change. `after_plan_gate` only tests for REJECT, so the original, unedited plan is dispatched and paid for. The human's edit is silently dropped, and `plan_gate` records an EDIT decision that never took effect.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/graph/nodes.py",
+    "lines": "558-575",
+    "quote": "                    summary=f\"{analysed.summary}\\n\\n(report not saved: {exc})\",",
+    "mechanism": "If `store.write` or `store.write_data` raises OSError, the worker returns a degraded result with `findings_grounded=analysed.grounded` but no `findings_ref`. `synth.collect` skips results with no `findings_ref`, so the verified findings never reach synthesis, even though the comment says the work is still worth synthesising. The accounting also contradicts itself. `findings_grounded` counts claims that were never collected, so `render_accounting` reports 'N duplicate(s) collapsed' when nothing was deduplicated. If only `write_data` fails, the already-written artifact is discarded as well.",
+    "agreed_by": 1
+   }
+  ]
+ },
+ {
+  "run": "S-graph-3",
+  "arm": "S",
+  "package": "graph",
+  "commit": "1490a8c",
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "ok": true,
+  "cost_usd": 0.2523847,
+  "wall_s": 46.3,
+  "found": {},
+  "missed": [
+   "R1",
+   "R2",
+   "R3"
+  ],
+  "near_misses": [
+   [
+    "R3",
+    "words",
+    "554-576"
+   ]
+  ],
+  "outside_the_export": [],
+  "findings": [
+   {
+    "file": "src/dynaflows/graph/nodes.py",
+    "lines": "554-576",
+    "quote": "                    findings_grounded=analysed.grounded,",
+    "mechanism": "If store.write or store.write_data raises OSError (disk full, permissions), the worker returns a degraded WorkerResult with no findings_ref and no artifact. The findings were verified and counted in findings_grounded and findings_reported, but synth.collect skips any result whose findings_ref is None. Those grounded findings never reach the synthesizer. The report says they survived citation checking and then labels the gap 'duplicates collapsed', because unique_findings is lower than findings_grounded. If write succeeded and only write_data failed, the saved artifact is also dropped from the result. The paid-for findings are lost and the accounting misdescribes why.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/graph/grounding.py",
+    "lines": "210-212",
+    "quote": "        if start > len(body):",
+    "mechanism": "Only the start of the cited range is checked against the chunk length. A citation such as lines '5-9999', or a range that starts inside the file and ends far past it, is never flagged OUT_OF_RANGE. It is kept as grounded as long as the quote appears anywhere in the chunk. The OUT_OF_RANGE rule exists to reject impossible line ranges, but it passes any range whose start is valid. The finding is then rendered and synthesised with a bogus `file:lines` citation.",
+    "agreed_by": 1
+   }
+  ]
+ },
+ {
+  "run": "S-graph-4",
+  "arm": "S",
+  "package": "graph",
+  "commit": "1490a8c",
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "ok": true,
+  "cost_usd": 0.24599910000000003,
+  "wall_s": 57.9,
+  "found": {},
+  "missed": [
+   "R1",
+   "R2",
+   "R3"
+  ],
+  "near_misses": [
+   [
+    "R3",
+    "words",
+    "554-576"
+   ],
+   [
+    "R3",
+    "words",
+    "181-183"
+   ],
+   [
+    "R3",
+    "words",
+    "34-42"
+   ]
+  ],
+  "outside_the_export": [],
+  "findings": [
+   {
+    "file": "src/dynaflows/graph/nodes.py",
+    "lines": "554-576",
+    "quote": "    except OSError as exc:",
+    "mechanism": "If `store.write` or `store.write_data` raises OSError (disk full, permissions), the worker returns a degraded WorkerResult with no `artifact` and no `findings_ref`. `findings_grounded` still carries the verified count. The verified findings are not persisted, so `synth.collect` skips them (`findings_ref is None`). The comment says the summary is 'still worth synthesising', but the summary is never used. Only the findings are, and they are lost. The report can then read 'No verified findings' while the accounting claims N findings survived checking. If only `write_data` fails, the artifact that was written is also dropped.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/graph/synthesis.py",
+    "lines": "181-183",
+    "quote": "    if accounting.unique_findings != accounting.findings_grounded:",
+    "mechanism": "The code assumes every grounded finding that is not unique was a duplicate. Grounded findings can also be missing because the row was unreadable (`accounting.unreadable`) or because the worker's save failed (so `findings_ref` is None). In those cases `collapsed = grounded - unique` is reported as 'N duplicate(s) collapsed', which is false. A lost finding is reported as a harmless duplicate, so the loss goes unnoticed.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/graph/synthesis.py",
+    "lines": "34-42",
+    "quote": "    return finding.file.strip(), evidence",
+    "mechanism": "The dedup key is the file plus the normalised quote, with no line range. Two different defects in one file that quote the same text collapse into one finding. The text can be a repeated line (e.g. `return None` or `except Exception:` at several places) or the same line cited for two separate problems. The second claim and its remediation are dropped. Its worker is also credited as 'corroborating' the first claim, which inflates corroboration.",
+    "agreed_by": 1
+   }
+  ]
+ },
+ {
+  "run": "S-playbook-1",
+  "arm": "S",
+  "package": "playbook",
+  "commit": "c1fff87",
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "ok": true,
+  "cost_usd": 0.076298,
+  "wall_s": 23.7,
+  "found": {
+   "P1": 1
+  },
+  "missed": [
+   "P2"
+  ],
+  "near_misses": [
+   [
+    "P2",
+    "words",
+    "115"
+   ]
+  ],
+  "outside_the_export": [],
+  "findings": [
+   {
+    "file": "src/dynaflows/playbook/store.py",
+    "lines": "86-90",
+    "quote": "\"VALUES ('delete', ?, '', '', '')\",",
+    "mechanism": "The FTS5 table uses external content (content='chunks'). The 'delete' command must be given the exact original column values so the old tokens can be removed from the index. Passing empty strings removes nothing, or corrupts the index. After a file is reindexed or forgotten, stale terms stay in chunks_fts. Rowids are reused after deletes, so search() can return chunks that don't contain the query. The same bug is at lines 129-133 in forget_sources.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/playbook/chunker.py",
+    "lines": "115",
+    "quote": "emit(\" > \".join(t for _, t in stack), title, lines[line + 1 : end])",
+    "mechanism": "chunk_id hashes only source_path and heading_path. Two headings in one file with the same ancestry and title (for example repeated '## Examples' or '## Notes' under one parent, or the same title at different places in the document) get the same id. The second INSERT into chunks then fails with an IntegrityError on the PRIMARY KEY. replace_source aborts, and index_corpus fails for the whole corpus. pack() would also silently dedupe such chunks by id.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/playbook/pack.py",
+    "lines": "34",
+    "quote": "return \"\\n\\n\".join([header, *kept, \"[\u2026 section truncated to fit the context budget]\"])",
+    "mechanism": "_truncate_to_budget tests the budget against the candidate text without the truncation marker, but the marker and its separator are appended afterwards. The returned text can therefore exceed the remaining budget by roughly 12 tokens. pack() then adds estimate_tokens(partial) to used, so the resulting ContextPack.tokens is larger than budget_tokens. The budget contract is broken exactly when a chunk is truncated.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/playbook/pack.py",
+    "lines": "126",
+    "quote": "second = pack(subject, budget_tokens - first.tokens)",
+    "mechanism": "The two parts are later joined with _SEPARATOR, but the separator's tokens are not reserved when computing the second budget. When both parts are non-empty and the budget is tight, the combined text exceeds budget_tokens by about 3 tokens. If first.tokens equals the budget, the second budget is 0, and a negative budget is possible if the first pack overran because of the truncation-marker issue above.",
+    "agreed_by": 1
+   }
+  ]
+ },
+ {
+  "run": "S-playbook-2",
+  "arm": "S",
+  "package": "playbook",
+  "commit": "c1fff87",
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "ok": true,
+  "cost_usd": 0.077778,
+  "wall_s": 25.4,
+  "found": {
+   "P2": 1,
+   "P1": 2
+  },
+  "missed": [],
+  "near_misses": [],
+  "outside_the_export": [],
+  "findings": [
+   {
+    "file": "src/dynaflows/playbook/chunker.py",
+    "lines": "94",
+    "quote": "id=chunk_id(source_path, heading_path),",
+    "mechanism": "The chunk id is a hash of source path and heading path only. Two sections in one file with the same title under the same parent (for example repeated \"Example\" or \"Notes\" subsections) get identical ids. `replace_source` then inserts into `chunks` with `id TEXT PRIMARY KEY` and raises IntegrityError. The whole file's reindex rolls back and `index_corpus` aborts. Nothing in the chunker disambiguates duplicates.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/playbook/store.py",
+    "lines": "87-89",
+    "quote": "\"INSERT INTO chunks_fts(chunks_fts, rowid, heading_path, anchors, body) \"",
+    "mechanism": "`chunks_fts` is an external-content FTS5 table. The 'delete' command must be given the exact old column values so FTS5 can remove those tokens. Here it is given empty strings (`'', '', ''`), so the old tokens are never removed. The same flaw is in `forget_sources` (130-131). After a file is edited or removed, stale terms stay in the index. Rowids can be reused for new chunks, so searches can match text that no longer exists, and the index can become corrupt (FTS5 'malformed' errors).",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/playbook/pack.py",
+    "lines": "124-126",
+    "quote": "second = pack(subject, budget_tokens - first.tokens)",
+    "mechanism": "The `_SEPARATOR` that joins the two sections is not charged to either budget. The truncation marker is also not counted: `_truncate_to_budget` tests candidates without it (line 34), and it can take the first section past its cap. Whenever both reference and subject chunks are present and the budget is filled, `pack_sections` returns text whose `tokens` exceeds `budget_tokens`. This breaks the over-count-safe guarantee, and the prompt can be truncated at the provider.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/playbook/pack.py",
+    "lines": "34",
+    "quote": "return \"\\n\\n\".join([header, *kept, \"[\u2026 section truncated to fit the context budget]\"])",
+    "mechanism": "The fit check at line 29 measures `header + kept paragraphs` but not the appended truncation marker. A truncated chunk can therefore cost more than the `remaining` budget it was given. Even plain `pack()` can return a pack with `tokens > budget_tokens` when a chunk is truncated.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/playbook/chunker.py",
+    "lines": "115",
+    "quote": "emit(\" > \".join(t for _, t in stack), title, lines[line + 1 : end])",
+    "mechanism": "For a setext heading (`Title` followed by `=====` or `-----`), `token.map[0]` is the title line, so `line + 1` is the underline. The underline becomes the first line of the body. The chunk body, summary, and rendered context start with `=====`. A heading with an empty body still passes the `if not body` check and is emitted as a chunk containing only the underline.",
+    "agreed_by": 1
+   }
+  ]
+ },
+ {
+  "run": "S-playbook-3",
+  "arm": "S",
+  "package": "playbook",
+  "commit": "c1fff87",
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "ok": true,
+  "cost_usd": 0.082778,
+  "wall_s": 28.5,
+  "found": {
+   "P1": 1,
+   "P2": 2
+  },
+  "missed": [],
+  "near_misses": [],
+  "outside_the_export": [],
+  "findings": [
+   {
+    "file": "src/dynaflows/playbook/store.py",
+    "lines": "86-90",
+    "quote": "\"VALUES ('delete', ?, '', '', '')\",",
+    "mechanism": "chunks_fts is an external-content FTS5 table. The 'delete' command must be given the exact values that were indexed, so it can remove their tokens. Passing empty strings removes nothing from the inverted index. After any re-index of a changed file, or after forget_sources, the old terms stay in the index under the old rowids. Rowids are reused for new chunks, so search() returns chunks that don't contain the query terms and ranks them wrongly. The same bug is repeated at lines 130-132 in forget_sources.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/playbook/chunker.py",
+    "lines": "94",
+    "quote": "id=chunk_id(source_path, heading_path),",
+    "mechanism": "The id is a hash of the source path and the heading path only. Two headings with the same title under the same parent in one file, such as repeated 'Example' or 'Notes' subsections, get the same id. replace_source then inserts a duplicate primary key into chunks.id and raises sqlite3.IntegrityError, so index_corpus fails for the whole corpus. Duplicate-id chunks would also be merged by the `seen` set in pack() and by_anchor().",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/playbook/pack.py",
+    "lines": "34",
+    "quote": "return \"\\n\\n\".join([header, *kept, \"[\u2026 section truncated to fit the context budget]\"])",
+    "mechanism": "_truncate_to_budget checks each candidate against the budget without the truncation marker. The marker is then appended, and pack() adds estimate_tokens(partial) to `used`. The returned pack can therefore exceed budget_tokens by about 12 tokens whenever a chunk is truncated. That breaks the stated rule that the estimate over-counts to stay under the budget, so the prompt can be silently cut at the provider.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/playbook/chunker.py",
+    "lines": "115",
+    "quote": "emit(\" > \".join(t for _, t in stack), title, lines[line + 1 : end])",
+    "mechanism": "For a setext heading (a title line followed by ==== or ----), markdown-it's token.map is [start, start+2]. Slicing from line+1 therefore starts at the underline row, so the body begins with '=====' or '-----'. A setext heading with no text under it is not treated as empty: it emits a chunk whose body is only the underline. Other sections get the underline prepended, which corrupts the rendered text, the catalog summary, and the FTS index.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/playbook/pack.py",
+    "lines": "126",
+    "quote": "second = pack(subject, budget_tokens - first.tokens)",
+    "mechanism": "When both reference and subject chunks are present, the two texts are joined with _SEPARATOR at line 128. That separator, about 3 tokens, is not subtracted from the second budget. If the subject fills its budget, the combined pack's tokens exceed budget_tokens. If first.tokens is at or near the budget, the budget passed in is zero or negative and the subject is dropped entirely.",
+    "agreed_by": 1
+   }
+  ]
+ },
+ {
+  "run": "S-playbook-4",
+  "arm": "S",
+  "package": "playbook",
+  "commit": "c1fff87",
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "ok": true,
+  "cost_usd": 0.081228,
+  "wall_s": 27.6,
+  "found": {
+   "P2": 1,
+   "P1": 2
+  },
+  "missed": [],
+  "near_misses": [],
+  "outside_the_export": [],
+  "findings": [
+   {
+    "file": "src/dynaflows/playbook/chunker.py",
+    "lines": "94",
+    "quote": "id=chunk_id(source_path, heading_path),",
+    "mechanism": "The chunk id is a hash of the source path and heading path only. Two sections in one file with the same heading text under the same parent produce the same id. Examples are repeated '## Examples' or '## Notes' sections under one parent, or two top-level headings with the same title. `replace_source` then inserts a duplicate `chunks.id` PRIMARY KEY, which raises IntegrityError. The `with connection` block rolls back, so `index_corpus` aborts and that file and all later files are never indexed. Even without the error, `pack()` dedupes by id and would silently drop one of the two sections.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/playbook/store.py",
+    "lines": "87-90",
+    "quote": "\"VALUES ('delete', ?, '', '', '')\",",
+    "mechanism": "`chunks_fts` is an external-content FTS5 table. The 'delete' command must be given the exact column values that were originally indexed so it can remove the matching tokens. Passing empty strings removes nothing, or the wrong entries. When a changed file is reindexed, or `forget_sources` removes a file, the old terms stay in the FTS index. The index also becomes inconsistent with the content table, and FTS5 can report corruption. Search then returns stale or misattributed hits, and rowids that SQLite reuses after the DELETE inherit the old file's terms. `forget_sources` at lines 129-133 has the same bug.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/playbook/pack.py",
+    "lines": "28-30",
+    "quote": "candidate = \"\\n\\n\".join([header, *kept, paragraph])",
+    "mechanism": "The fit check for a truncated chunk does not count the \"[\u2026 section truncated\u2026]\" marker appended at line 34. Line 73 does subtract the separator cost from the remaining budget. When a chunk is truncated, the candidate can fit the budget exactly and the marker pushes the result over. The returned pack's `tokens` then exceeds `budget_tokens`, which is the hard limit the module exists to enforce. Line 79 also adds the cost of `partial` (marker included) to `used`, but only after the check has already passed.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/playbook/pack.py",
+    "lines": "126-128",
+    "quote": "second = pack(subject, budget_tokens - first.tokens)",
+    "mechanism": "The `_SEPARATOR` joined between the two sections at line 128 is not subtracted from the subject budget. When both sections are non-empty, the combined text can exceed `budget_tokens` by the separator cost. The same chunk can also appear in both `reference` and `subject`. Each `pack` call dedupes only within itself, so the chunk is included twice and its tokens are spent twice. If `first.tokens` is at least `budget_tokens`, the second call gets a zero or negative budget and silently drops all subject matter.",
+    "agreed_by": 1
+   },
+   {
+    "file": "src/dynaflows/playbook/chunker.py",
+    "lines": "115",
+    "quote": "emit(\" > \".join(t for _, t in stack), title, lines[line + 1 : end])",
+    "mechanism": "For a setext heading (`Title` followed by `====` or `----`), `token.map[0]` is the title line and the underline is on line+1. The body slice therefore starts with the underline. A section with no real body still gets a non-empty chunk made of just `---` or `===`, so the 'empty heading is skipped' rule is bypassed. Real body chunks also get the underline prepended, which changes `tokens` and the catalog summary (`_summary` returns '---' or '===' as the first paragraph). In addition, `text.splitlines()` splits on characters such as \\x0c and \u2028 that markdown-it does not treat as line breaks, which shifts the line indices.",
+    "agreed_by": 1
+   }
+  ]
+ },
+ {
+  "run": "W-contracts-1",
+  "arm": "W",
+  "package": "contracts",
+  "commit": "1fa0730",
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "ok": true,
+  "cost_usd": 0.20725659999999996,
+  "wall_s": 18.5,
+  "found": {
+   "C1": 1
+  },
+  "missed": [
+   "C2",
+   "C3"
+  ],
+  "near_misses": [],
+  "outside_the_export": [],
+  "findings": [
+   {
+    "file": "src/dynaflows/contracts/state.py",
+    "lines": "174-184",
+    "quote": "        fallbacks=current.fallbacks + update.fallbacks,",
+    "mechanism": "merge_cost builds a new CostLedger but never copies calls_unpriced. When concurrent Send branches merge their ledgers, every branch's calls_unpriced count is reset to 0. A run that made paid calls with no price will then report a complete $0.00 cost with no unpriced warning. This is the false report that CostLedger's own comment says must not happen.",
+    "agreed_by": 3
+   },
+   {
+    "file": "src/dynaflows/contracts/calls.py",
+    "lines": "188-192",
+    "quote": "            self.prompt.get(model_id, 0.0) * tokens_in",
+    "mechanism": "PriceBook.cost returns 0.0 when the model id is missing from the price book, including the default empty book. It should signal 'unknown' with None. The caller (gateway/client.py:263) therefore records cost_usd=0.0 instead of None, so calls_unpriced is never incremented and usd_spent silently understates real spend. This contradicts the CallResult and CostLedger contract that None is not 0.0.",
+    "agreed_by": 2
+   }
+  ]
+ }
+]
