@@ -1,24 +1,26 @@
 # dynaflows
 
-A Python CLI that reconstructs the orchestration patterns behind Claude Code's
-"dynamic workflows" on LangGraph — one pattern at a time, with every routing
-decision, token and fallback visible in a trace.
+An experiment in one question: **when is orchestrating several AI agents worth what it costs, compared
+with giving the same budget to one agent?** Built on LangGraph, with known-answer tasks, mechanical
+citation checks and a cost ledger.
 
-**Status: Phase 0.** Foundation and environment verification only. There is no
-workflow yet — no graph, no nodes, no provider calls beyond a single handshake.
+**Status, 2026-12-13: changing direction.** This began as a local reconstruction of Claude Code's
+dynamic workflows. That part is frozen or archived (ADR-028), and the next step is the first experiment.
 
 ---
 
 ## Read this first
 
-[`docs/PROJECT_MEMORY.md`](docs/PROJECT_MEMORY.md) is the source of truth: the
-charter, every architecture decision (ADR-001…012), the data contracts, the
-open questions, and the phase plan. It is written before the code, and it is
-updated in the same commit as the code.
+| Document | What it is |
+|---|---|
+| [`experiments/001-orchestration-at-equal-cost.md`](experiments/001-orchestration-at-equal-cost.md) | The plan for what happens next |
+| [`history/README.md`](history/README.md) | What was built, what was learned, what not to repeat |
+| [`docs/PROJECT_MEMORY.md`](docs/PROJECT_MEMORY.md) | Every architecture decision. Start at ADR-028 |
+| [`docs/GENERAL_ENGINEERING_PLAYBOOK.md`](docs/GENERAL_ENGINEERING_PLAYBOOK.md) | The engineering standard, and the tool's retrieval corpus |
 
-[`docs/GENERAL_ENGINEERING_PLAYBOOK.md`](docs/GENERAL_ENGINEERING_PLAYBOOK.md)
-is the standard this project is held to. It is also the retrieval corpus the
-tool itself will index at runtime, from Phase 1 onward.
+**Known broken:** every model in the `small` tier of `config/models.toml` has been retired by its
+provider, so pass `--no-enhance` to `run`. `brief` cannot work until that tier is repopulated.
+`make check` fails on lint and type errors that predate the change of direction.
 
 ## Requirements
 
@@ -48,8 +50,8 @@ make doctor
 | `tier capability` | Every configured model still exists and still honours `json_schema` |
 | `handshake` | One real, traced, schema-enforced call — the whole path, end to end |
 
-On a fresh clone `make doctor` reports `models.toml` as **unpopulated** and the
-playbook index as **empty**. Both are correct — see below, and run:
+On a fresh clone `make doctor` reports the playbook index as **empty**, and fails the
+tier capability check because of the retired models above. To build the index:
 
 ```sh
 uv run dynaflows index          # build the retrieval index over docs/
@@ -81,8 +83,7 @@ uv run dynaflows context AP-11 §4.5 --budget 2000
 
 ## Choosing models
 
-`config/models.toml` ships with empty tier chains. No model ids are written
-there by guesswork: a renamed or retired provider id fails the way AP-05
+No model ids are written to `config/models.toml` by guesswork: a renamed or retired provider id fails the way AP-05
 describes — silently, with no error and no log line — and it invalidates every
 LangSmith baseline recorded against it.
 
@@ -115,18 +116,20 @@ the library (`@patch("sqlite3.connect")` is the AP-02 mistake).
 ## Layout
 
 ```
+experiments/                  plans and results, one file each
+history/                      archived code, lessons, evidence. Nothing here is live
 config/models.toml            tier → model chains (ADR-006)
-docs/PROJECT_MEMORY.md        source of truth
-scripts/lint_architecture.py  ADR-010 enforcement
+docs/                         decisions and playbook; also the runtime retrieval corpus
+scripts/lint_architecture.py  boundary enforcement
 src/dynaflows/
-  cli.py                      doctor, models, index, context
-  doctor.py                   the Phase 0 gate
-  settings.py                 env + the AP-05 startup check
-  contracts/                  Tier, ErrorEnvelope, Chunk, ContextPack, DriftReport
+  cli.py                      run, resume, calibrate, brief, index, context, models, doctor …
+  calibration/                known-answer fixtures and scoring
+  graph/                      the read pipeline, citation checks, synthesis
   gateway/                    the ONLY place a provider SDK is imported
+  executor/                   runs `claude -p` in an isolated checkout
   playbook/                   chunker, FTS5 store, repository, packer
-tests/unit/                   deterministic tier
-tests/architecture/           ADR enforcement tests
+  store/                      run artifacts and the source catalogue
+tests/                        unit (deterministic) and architecture
 ```
 
 ## License
