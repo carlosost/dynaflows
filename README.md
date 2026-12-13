@@ -4,8 +4,13 @@ An experiment in one question: **when is orchestrating several AI agents worth w
 with giving the same budget to one agent?** Built on LangGraph, with known-answer tasks, mechanical
 citation checks and a cost ledger.
 
-**Status, 2026-12-13: changing direction.** This began as a local reconstruction of Claude Code's
-dynamic workflows. That part is frozen or archived (ADR-028), and the next step is the first experiment.
+**Answer so far, 2026-12-13: not for finding bugs in this repository.** A three-agent workflow with a checker
+found the same 4 of 11 known bugs as one agent asked three times for the same money, in three repeats out of
+three. That is one model, one workflow and one codebase.
+[The result, with its limits](experiments/001-orchestration-at-equal-cost.md#result-stop-2026-12-13).
+
+This began as a local reconstruction of Claude Code's dynamic workflows. That part is archived or about to be
+(ADR-028, ADR-029).
 
 ---
 
@@ -13,7 +18,7 @@ dynamic workflows. That part is frozen or archived (ADR-028), and the next step 
 
 | Document | What it is |
 |---|---|
-| [`experiments/001-orchestration-at-equal-cost.md`](experiments/001-orchestration-at-equal-cost.md) | The plan for what happens next |
+| [`experiments/001-orchestration-at-equal-cost.md`](experiments/001-orchestration-at-equal-cost.md) | The experiment: plan, rules and result |
 | [`history/README.md`](history/README.md) | What was built, what was learned, what not to repeat |
 | [`docs/PROJECT_MEMORY.md`](docs/PROJECT_MEMORY.md) | Every architecture decision. Start at ADR-028 |
 | [`docs/GENERAL_ENGINEERING_PLAYBOOK.md`](docs/GENERAL_ENGINEERING_PLAYBOOK.md) | The engineering standard, and the tool's retrieval corpus |

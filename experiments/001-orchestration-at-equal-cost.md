@@ -1,6 +1,7 @@
 # Experiment 001: does orchestration find more real bugs than one agent at the same cost?
 
-**Status:** frozen, 2026-12-13. Everything below is fixed until the result is written. Numbers marked *proposed* are settled at step 4,
+**Status:** finished, 2026-12-13. **Result: STOP.** The workflow found no more than one agent did for the
+same money. See [Result](#result-stop-2026-12-13). Numbers marked *proposed* are settled at step 4,
 before the full run, and not changed after it starts.
 
 ## The question
@@ -83,8 +84,8 @@ cut to 5 as well, by a rule written in code: most runs agreeing first, then best
 | 2 ✅ | **Write the manifest.** Bugs with ranges and patterns, each reproduced | Tests assert every range against the source at its commit, and that each fix commit touches it | Fewer than 5 survive: find more before continuing |
 | 3 ✅ | **Pilot S** 4 times on each package, 16 runs, $6 ceiling. One W run, to see what subagents open | S finds between 20% and 80% of known bugs, averaged over packages | Outside that range: change the model once, then stop if it is still outside. The tasks cannot tell the arms apart |
 | 4 ✅ | **Freeze.** Commit prompts, workflow script, model, budgets and the rule below | The commit exists before any full run | |
-| 5 | **Full run** of S, S+ and W, then S×k matched to W's actual cost. 3 repeats, $20 ceiling | Every run is saved, failures included | The spending ceiling is reached: report what there is as incomplete |
-| 6 | **Write the result** in this file, whatever it says | Result, raw data and decision are recorded | |
+| 5 ✅ | **Full run** of S, S+ and W, then S×k matched to W's actual cost. 3 repeats, $20 ceiling | Every run is saved, failures included | The spending ceiling is reached: report what there is as incomplete |
+| 6 ✅ | **Write the result** in this file, whatever it says | Result, raw data and decision are recorded | |
 
 Steps 0 to 3 are the cheap part, and any of them can end the experiment.
 
@@ -231,6 +232,55 @@ without a judge and treats every arm the same.
 - **The primary measure is recall averaged over the four packages**, as used here.
 - **Pilot runs are not reused.** Step 5 runs S again.
 
-## Result
+## Result: STOP (2026-12-13)
 
-*Empty until step 6.*
+Three complete repeats, 58 runs, $9.89, no failed runs. The decision was made by `001/decide.py`, unchanged
+since the freeze (`d445806`).
+
+| Arm | Repeat 1 | Repeat 2 | Repeat 3 | **Mean recall** | Cost per repeat |
+|---|---|---|---|---|---|
+| S, one agent | 29.2% | 41.7% | 41.7% | **37.5%** | $0.51 |
+| S+, one agent and one sentence | 50.0% | 41.7% | 41.7% | **44.4%** | $0.55 |
+| S×k, one agent repeated | 41.7% | 41.7% | 41.7% | **41.7%** | $1.36 |
+| W, the workflow | 41.7% | 41.7% | 41.7% | **41.7%** | $1.38 |
+
+**Rule 1 fails:** S+ beat S by 6.9 points, not 15. **Rule 2 fails:** W beat S×k by 0.0 points, not 15, and was
+ahead in 0 of 3 repeats. That leaves rule 3: stop building orchestration. Arm D is not run.
+
+### What happened
+
+**W and S×k found exactly the same four bugs, every time**: P1, P2, G1 and C1. Neither found any of the other
+seven in any repeat. The seven are not one kind of bug. They include single-file ones (G2, G3, C2) and ones
+that need two files (C3, R1, R2, R3).
+
+**The extra money bought little.** W cost 2.7 times one agent and gained 4.2 points, all of it from one S run
+that cited the wrong line for P2.
+
+**W's checker is not to blame.** It rejected 14 of 113 raw findings, and neither it nor the cut to five
+findings lost a known bug. The finders never reported them.
+
+**One sentence found the only extra bug.** S+ found R1 once in three tries. That is one hit and proves
+nothing, though S+ was also the cheapest way to 44%.
+
+### What this does and does not show
+
+It shows that for finding known bugs in packages of 600 to 2,500 lines, with Sonnet 5.5 at medium effort
+and no ability to run code, **this** three-lens workflow was worth no more than asking one agent three
+times.
+
+It does not show that:
+
+- **orchestration never pays.** One model, one workflow design, one kind of task, and one repository by one
+  author. Every package fits in a single context. Work too large for one context was not tested, and that is
+  where the published study saw gains.
+- **the workflow's reports are no better.** Only known bugs were scored. Precision, and the real bugs outside
+  the key, were not measured. Three of those were good enough to be fixed.
+- **the arms are equal in general.** Four bugs were easy and seven were out of reach, so the test could only
+  see W reaching one of the seven. It had 21 chances and took none.
+
+### Evidence and cost
+
+`001/results/step-5/` holds every run's findings, the raw output, the log and `decision.json`. No tool call
+left the export, no quote was invented, and only Sonnet 5.5 answered. The whole experiment cost $12.74 at
+list prices: $0.38 in step 1, $2.25 in step 3, $0.22 for the smoke test and $9.89 here. S×k cost 1.5% less
+than W.
