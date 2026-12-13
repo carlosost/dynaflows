@@ -280,6 +280,12 @@ It does not show that:
 
 ### Evidence and cost
 
+**Changed for publication.** Local paths in the raw output were shortened to `.../<file name>`, in every commit of
+this branch, before it was pushed. That rewrote the commit hashes; order, dates and messages were kept, and the
+hashes cited here are the published ones. Two things follow. The commit dates are the author's own record of what
+was fixed before what, not independent proof. And the statement that no tool call left the export was checked on
+the original output and cannot be rechecked from the shortened paths.
+
 `001/results/step-5/` holds every run's findings, the raw output, the log and `decision.json`. No tool call
 left the export, no quote was invented, and only Sonnet 5.5 answered. The whole experiment cost $12.74 at
 list prices: $0.38 in step 1, $2.25 in step 3, $0.22 for the smoke test and $9.89 here. S×k cost 1.5% less
