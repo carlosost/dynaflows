@@ -1,7 +1,7 @@
 [project]
 name = "dynaflows"
 version = "0.1.0"
-description = "A CLI that reconstructs Claude Code's dynamic-workflow patterns on LangGraph, with per-node model routing and full tracing."
+description = "Measures when orchestrating several AI agents is worth its cost, against one agent given the same budget."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -13,8 +13,6 @@ requires-python = ">=3.14"
 # Pinned with upper bounds. ADR-012: this set was verified by an actual
 # `uv lock` + `uv sync` + import probe, not assumed.
 dependencies = [
-    "langgraph>=1.2.11,<2",
-    "langgraph-checkpoint-sqlite>=3.1.1,<4",
     "langchain-core>=1.6.1,<2",
     "langchain-openai>=1.6.0,<2",
     "langsmith>=0.11.2,<0.12",
@@ -22,7 +20,6 @@ dependencies = [
     "rich>=15.0.0,<16",
     "typer>=0.27.2,<0.28",
     "markdown-it-py>=4.2.0,<5",
-    "aiosqlite>=0.22.1,<1",
     "httpx>=0.28.1,<0.29",
 ]
 
@@ -36,6 +33,14 @@ dev = [
     "respx>=0.22",
     "ruff>=0.9",
     "mypy>=1.14",
+]
+
+# Only for `experiments/001/reproduce.py`, which runs this project's old code.
+# Not a dependency of the package: the pipelines that used LangGraph are archived.
+experiments = [
+    "langgraph>=1.2.11,<2",
+    "langgraph-checkpoint-sqlite>=3.1.1,<4",
+    "aiosqlite>=0.22.1,<1",
 ]
 
 [build-system]
@@ -68,7 +73,9 @@ src = ["src", "tests", "scripts"]
 # silent exception swallowing, a credential in a log line and a retry of a
 # non-retryable error, and a linter that "fixes" them destroys the only
 # falsifiable signal the project has. They are data, not source.
-extend-exclude = ["docs", "src/dynaflows/calibration/fixtures"]
+#
+# `history/` is archived code (ADR-028), kept as it was when it last ran.
+extend-exclude = ["docs", "history", "src/dynaflows/calibration/fixtures"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "TID"]
@@ -79,6 +86,8 @@ select = ["E", "F", "I", "UP", "B", "SIM", "TID"]
 # cheap second line of defence for everywhere else.
 "src/dynaflows/gateway/*" = ["TID251"]
 "tests/architecture/*" = ["TID251"]
+# Snippets of code held in strings, each run whole in its own process.
+"experiments/001/reproduce.py" = ["E501"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "openai".msg = "ADR-010: provider SDKs are imported only inside src/dynaflows/gateway/."

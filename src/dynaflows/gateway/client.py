@@ -136,16 +136,20 @@ class GatewayClient:
         except ValidationError as exc:
             raise DynaflowsError.of(ErrorCode.SCHEMA_INVALID, str(exc)) from exc
 
-    def _repair_request(self, request: CallRequest, error: str) -> CallRequest:
+    def _repair_request(self, request: CallRequest, broken: str, error: str) -> CallRequest:
         """One re-ask, at SMALL tier. Repairing JSON is a formatting task, not
-        a reasoning one, so paying frontier prices for it is waste."""
+        a reasoning one, so paying frontier prices for it is waste.
+
+        `broken` is what the model returned. This used to send the original
+        question instead, so the repairer was asked to fix text it never saw.
+        """
         schema = request.schema.model_json_schema() if request.schema else {}
         return CallRequest(
             tier=Tier.SMALL,
             prompt=(
                 "The following text was supposed to satisfy a JSON schema and did not.\n"
                 "Return ONLY corrected JSON. No prose, no code fence.\n\n"
-                f"SCHEMA:\n{json.dumps(schema)}\n\nTEXT:\n{request.prompt}\n\nERROR:\n{error}"
+                f"SCHEMA:\n{json.dumps(schema)}\n\nTEXT:\n{broken}\n\nERROR:\n{error}"
             ),
             schema=request.schema,
             variant=request.variant,
@@ -272,7 +276,8 @@ class GatewayClient:
                     raise
                 try:
                     repaired = await self.call(
-                        self._repair_request(request, exc.envelope.message), _allow_repair=False
+                        self._repair_request(request, response.text, exc.envelope.message),
+                        _allow_repair=False,
                     )
                 except DynaflowsError as repair_exc:
                     self.ledger = _bump(self.ledger, "calls_attempted")

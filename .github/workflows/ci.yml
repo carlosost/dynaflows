@@ -19,6 +19,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The answer key of experiment 001 is asserted against old commits.
+          fetch-depth: 0
 
       - name: Install uv
         uses: astral-sh/setup-uv@v7

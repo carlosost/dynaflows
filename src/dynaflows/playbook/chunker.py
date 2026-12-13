@@ -61,16 +61,20 @@ def chunk_id(source_path: str, heading_path: str) -> str:
     return hashlib.sha256(f"{source_path}\x00{heading_path}".encode()).hexdigest()[:16]
 
 
-def _headings(text: str) -> list[tuple[int, int, str]]:
-    """(line, level, title) for every ATX/setext heading, in document order."""
+def _headings(text: str) -> list[tuple[int, int, int, str]]:
+    """(first line, line after it, level, title) for every heading, in order.
+
+    Both ends, because an underlined heading spans two lines or more, and the
+    underline is not body text.
+    """
     tokens = _MD.parse(text)
-    out: list[tuple[int, int, str]] = []
+    out: list[tuple[int, int, int, str]] = []
     for i, token in enumerate(tokens):
         if token.type != "heading_open" or token.map is None:
             continue
         inline = tokens[i + 1] if i + 1 < len(tokens) else None
         title = inline.content.strip() if inline is not None else ""
-        out.append((token.map[0], int(token.tag[1:]), title))
+        out.append((token.map[0], token.map[1], int(token.tag[1:]), title))
     return out
 
 
@@ -124,11 +128,11 @@ def chunk_markdown(text: str, source_path: str) -> list[Chunk]:
         return chunks
 
     stack: list[tuple[int, str]] = []
-    for index, (line, level, title) in enumerate(headings):
+    for index, (_, body_start, level, title) in enumerate(headings):
         while stack and stack[-1][0] >= level:
             stack.pop()
         stack.append((level, title))
         end = headings[index + 1][0] if index + 1 < len(headings) else len(lines)
-        emit(" > ".join(t for _, t in stack), title, lines[line + 1 : end])
+        emit(" > ".join(t for _, t in stack), title, lines[body_start:end])
 
     return chunks

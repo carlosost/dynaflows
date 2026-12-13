@@ -1,7 +1,10 @@
 # PROJECT_MEMORY.md — `dynaflows`
 
 **Status:** Seed document. Written before any implementation, per §1.1 of `GENERAL_ENGINEERING_PLAYBOOK.md`.
-**Last updated:** 2026-09-11 (rev 16)
+**Last updated:** 2026-12-13 (rev 17)
+**Direction changed 2026-12-13: read ADR-028 and ADR-029 first.** The charter below is the original one and
+is kept as written. Both pipelines are archived in `history/`, after an experiment that said to stop building
+orchestration (`experiments/001-orchestration-at-equal-cost.md`). Lessons are indexed in `history/README.md`.
 **Rule:** append-only for decisions. Superseded ADRs are marked `Superseded`, never deleted.
 
 > **This file is the single source of truth for the architecture.**
@@ -1714,6 +1717,63 @@ would mean it is measuring rewriting rather than deletion.
 
 ---
 
+### ADR-028: stop building the workflow tool; measure whether orchestration pays
+
+**Date:** 2026-12-13
+**Status:** Accepted. Narrows the charter. Supersedes the Phase 2-5 plan and ADR-023's write half;
+ADR-025, ADR-026 and ADR-027 describe archived or retired code.
+
+**Context.** An evaluation against current tools and research
+(`history/2026-12-13-relevance-evaluation.md`) found that most of this tool's surface ships natively
+in Claude Code, Deep Agents and others, and that published equal-cost comparisons mostly favour a
+single agent. The project's own evidence for fan-out does not survive inspection: `calibrate --runs N`
+replays the response cache, so the September repeats were one sample each.
+
+**Decision.**
+1. The project's purpose is to measure when orchestration is worth its cost on real repositories.
+   Known-answer scoring, citation checks and the cost ledger are the product.
+2. Experiment 001 runs before any new feature. Its stopping rule is fixed before its full run.
+3. The write pipeline moves to `history/write_pipeline/`. The enhancer is retired but stays wired,
+   and the read pipeline is frozen, because it is an arm of the experiment.
+4. Routing, adversarial verification, loop-until-done and tournament are dropped, not deferred.
+
+**Consequences.** `dynaflows change` is gone, and `resume` refuses its old threads by name. Commit
+`c8a0e77` is the last one where everything ran. Seams left in live code are listed in
+`history/README.md`.
+
+**Alternatives considered.** *Continue as a tool:* months spent to reach parity. *Delete the old code:*
+git keeps it, but nobody looks for a lesson in a deleted file. *Remove the enhancer and planner seams
+now:* it would alter the thing about to be measured.
+
+**Reversal condition:** experiment 001 shows orchestration clearly beating one agent at equal cost, in
+a form no existing tool provides.
+
+---
+
+### ADR-029: no more orchestration is built here
+
+**Date:** 2026-12-13
+**Status:** Accepted, by a rule fixed before the result. Closes ADR-028's question. The read pipeline was
+archived the same day.
+
+**Context.** Experiment 001 compared a three-lens workflow with one agent repeated to the same cost, on 11
+real bugs this repository later fixed. Both scored 41.7% in all three repeats and found the same four bugs.
+The margin required to continue was 15 points. The measured margin was 0.
+
+**Decision.** No orchestration is built in this project. The planner, parallel workers and synthesizer
+join the write pipeline in `history/`. What stays is the measuring equipment: the reproduced answer key, the
+isolated runner, the scorer and the decision rule in `experiments/001/`. `calibrate` and the citation checker
+stay in the package, without LangGraph, which is now installed only to reproduce old bugs.
+
+**Consequences.** ADR-001, ADR-002, ADR-014 and the fan-out reasoning in ADR-006 describe a design that was
+measured and did not earn its cost. "Does this beat one agent asked again for the same money?" is the
+question any future proposal here answers first.
+
+**Reversal condition:** an experiment of the same form in which orchestration wins by the same margin. The
+untested case most likely to do it is work too large for one context.
+
+---
+
 ## 2. Data Contracts
 
 Written before implementation (§1.4, contract-first). These are the canonical shapes; changes are
@@ -1956,14 +2016,15 @@ crash-exposure window without ever asking whether re-execution is safe.
 | F-02 Prompt enhancer + gate G1 | `memory/features/feature-02-enhancer.md` | 1 (step 1.4) | **Done** (2026-09-10) |
 | F-03 Planner + gate G2 | `memory/features/feature-03-planner.md` | 1 (step 1.5) | **Done** (2026-09-11) |
 | F-12 Graph skeleton, state contract, resume | `memory/features/feature-12-graph-skeleton.md` | 1 (step 1.3) | **Done** (2026-09-10) |
-| F-04 Fan-out workers + resiliency | `memory/features/feature-04-fanout.md` | 1 | Not started |
+| F-04 Fan-out workers + resiliency | `memory/features/feature-04-fanout.md` | 1 | Built and run live. Archived (ADR-029) |
 | F-11 Gateway response cache (ADR-013) | `memory/features/feature-11-call-cache.md` | 1 (step 1.2) | **Done** (2026-09-10) |
-| F-05 Structural evaluator + synthesizer | `memory/features/feature-05-synthesis.md` | 1 | Not started |
+| F-05 Structural evaluator + synthesizer | `memory/features/feature-05-synthesis.md` | 1 | Built and run live. Archived (ADR-029) |
 | F-06 Rich terminal UX + resume | `memory/features/feature-06-cli-ux.md` | 1 | Not started |
-| F-07 Adversarial verification | — | 2 | Not started |
-| F-08 Routing layer | — | 3 | Not started |
-| F-09 Loop Until Done | — | 4 | Not started |
-| F-10 Generate-and-Filter, Tournament | — | 5 | Not started |
+| F-07 Adversarial verification | — | 2 | Dropped (ADR-028) |
+| F-08 Routing layer | — | 3 | Dropped (ADR-028) |
+| F-09 Loop Until Done | — | 4 | Dropped (ADR-028) |
+| F-10 Generate-and-Filter, Tournament | — | 5 | Dropped (ADR-028) |
+| Write pipeline (`dynaflows change`) | — | — | Archived in `history/write_pipeline/` (ADR-028) |
 
 ---
 
@@ -2237,6 +2298,12 @@ in each: a linter that "fixes" a planted defect destroys the only falsifiable si
 
 ### Calibration log — what each change actually moved (2026-09-11)
 
+> **CORRECTED 2026-12-13.** The repeats in this section are not repeats. `calibrate --runs N` read
+> the response cache and never varied the key, so N runs were one provider call reported N times
+> (fixed the same day: calibration no longer uses the cache, and prints its provider-call count;
+> reproduced offline; the ledger holds one row per configuration). Treat every table here as a
+> **single sample**, and "always / never found" as meaningless. The text is left as written.
+
 `meta-llama/llama-4-scout`, five planted defects, three runs each.
 
 | Schema | Recall | Always found | Never found | Claims/run |
@@ -2302,6 +2369,10 @@ telling the worker that an unverifiable candidate is filed rather than held agai
 per run do not rise, the model is not withholding and the limit is analysis after all.
 
 **MEASURED 2026-09-12: fan-out raises recall, and the cap is per-worker.**
+
+> **WITHDRAWN 2026-12-13.** One sample per side, on one file, and the same model had scored 4/5 alone
+> under an earlier prompt, so the difference is within observed noise. There was also no equal-cost
+> single-agent control. Experiment 001 replaces this.
 
 | | Recall | Claims | Approx cost |
 |---|---|---|---|

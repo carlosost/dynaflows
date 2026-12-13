@@ -11,8 +11,8 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-from dynaflows.graph.grounding import parse_range
-from dynaflows.graph.prompts import Finding, Observation
+from dynaflows.calibration.grounding import parse_range
+from dynaflows.calibration.schemas import Finding, Observation
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

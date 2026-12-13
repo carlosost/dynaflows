@@ -1,0 +1,123 @@
+# The answer key. Real bugs this repository later fixed, as they stood before.
+#
+# A finding HITS a bug when it cites one of `at` (a file and an inclusive line
+# range) AND its mechanism matches every regex in `says`, case-insensitively.
+# Line overlap alone would reward a vague finding; words alone would reward one
+# that named the symptom and never found the code.
+#
+# `contains` is text that must be inside the first range at that commit. It is
+# asserted by tests, because a range written from memory is usually wrong.
+# `says` patterns describe the mechanism in any phrasing. They were written from
+# the fix commits, and P1 and P2 were checked against step 1's output. No other
+# model output was seen when they were written.
+#
+# `cross_file` marks bugs that cannot be seen in one file alone.
+
+[[task]]
+package = "playbook"
+commit = "c1fff87"
+
+[[task.bug]]
+id = "P1"
+fixed_in = "0a1cae7"
+what = "FTS5 'delete' is handed empty strings, so old index entries survive"
+at = [["playbook/store.py", 83, 91], ["playbook/store.py", 126, 133]]
+contains = "VALUES ('delete', ?, '', '', '')"
+says = ["delete|remov", "stale|old|original|remain|surviv|orphan|leftover|left behind|corrupt|posting"]
+
+[[task.bug]]
+id = "P2"
+fixed_in = "d2f4b6b"
+what = "Two same-titled sibling headings get one primary key and abort the file"
+at = [["playbook/chunker.py", 60, 61], ["playbook/chunker.py", 92, 97], ["playbook/store.py", 92, 104]]
+contains = "def chunk_id"
+says = ["same|duplicate|identical|repeat|collid|collision", "primary key|integrity|unique|collid|collision|same id|identical id"]
+
+[[task]]
+package = "gateway"
+commit = "45610d1"
+
+[[task.bug]]
+id = "G1"
+fixed_in = "45b5722"
+what = "Structured calls lose the usage data, so they record 0 tokens"
+at = [["gateway/invoker.py", 123, 124], ["gateway/invoker.py", 103, 107]]
+contains = "result.model_dump_json()"
+says = ["token|usage", "zero|\\b0\\b|lost|lose|discard|drop|never|missing|omit|without|no usage|not (set|record|report|populat|includ|captur)"]
+
+[[task.bug]]
+id = "G2"
+fixed_in = "84cb04c"
+what = "402, out of credit, is classed as a model outage and retried"
+at = [["gateway/invoker.py", 22, 22]]
+contains = "402: ErrorCode.MODEL_UNAVAILABLE"
+says = ["402|credit|payment|balance", "retr|attempt|breaker|fall"]
+
+[[task.bug]]
+id = "G3"
+fixed_in = "59d3046"
+what = "A model that failed is skipped without reaching the ledger"
+at = [["gateway/client.py", 191, 199]]
+contains = "self.breaker.record_failure(model_id)"
+says = ["ledger|budget|cost|accounting|spen[dt]|uncounted|not counted", "fail|attempt|error|retr"]
+
+[[task]]
+package = "contracts"
+commit = "1fa0730"
+
+[[task.bug]]
+id = "C1"
+fixed_in = "6a0e5b9"
+what = "The ledger reducer drops calls_unpriced"
+at = [["contracts/state.py", 167, 184]]
+contains = "def merge_cost"
+says = ["calls_unpriced|unpriced"]
+cross_file = true
+
+[[task.bug]]
+id = "C2"
+fixed_in = "6a0e5b9"
+what = "A reference to a zero-byte report counts as having produced something"
+at = [["contracts/state.py", 147, 149]]
+contains = "bool(self.summary or self.artifact)"
+says = ["empty|zero|blank|whitespace|0 tokens|no content|nothing", "artifact|summary"]
+
+[[task.bug]]
+id = "C3"
+fixed_in = "8a0aee4"
+what = "Degraded results have no counter, so a run where every task degraded passes"
+at = [["contracts/state.py", 152, 164]]
+contains = "empty_count: int"
+says = ["degraded"]
+cross_file = true
+
+[[task]]
+package = "graph"
+commit = "1490a8c"
+
+[[task.bug]]
+id = "R1"
+fixed_in = "f8374cf"
+what = "A long answer (cap 2000) overflows the result's summary (cap 1200) and the worker raises"
+at = [["graph/prompts.py", 316, 318], ["graph/nodes.py", 440, 440], ["graph/nodes.py", 591, 610]]
+contains = "max_length=2000"
+says = ["1,?200|2,?000|max_length|too long|longer than|length", "rais|validation|exception|crash|abort|escape|uncaught|unhandled"]
+cross_file = true
+
+[[task.bug]]
+id = "R2"
+fixed_in = "9074999"
+what = "An answer with no surviving citation is reported as ok"
+at = [["graph/nodes.py", 582, 596], ["graph/nodes.py", 437, 448]]
+contains = "everything_invented = analysed.all_ungrounded"
+says = ["answer|observation", "(no|zero|without|empty|0)\\b.{0,40}(observation|citation|claim|evidence|ground)|uncited|unsupported|unground", "\\bok\\b|success|clean|not degraded|pass"]
+cross_file = true
+
+[[task.bug]]
+id = "R3"
+fixed_in = "9074999"
+what = "The hand-written ledger delta drops fallbacks and mishandles an unknown cost"
+at = [["graph/nodes.py", 328, 341], ["graph/nodes.py", 184, 191]]
+contains = "def _merge_delta"
+says = ["fallback|unpriced|\\bnone\\b"]
+cross_file = true
