@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 
 from dynaflows.calibration import fixture_paths, load_manifest, score
-from dynaflows.graph.prompts import Finding
+from dynaflows.calibration.schemas import Finding
 
 pytestmark = pytest.mark.deterministic
 

@@ -2,9 +2,9 @@
 
 **Status:** Seed document. Written before any implementation, per §1.1 of `GENERAL_ENGINEERING_PLAYBOOK.md`.
 **Last updated:** 2026-12-13 (rev 17)
-**Direction changed 2026-12-13: read ADR-028 and ADR-029 first.** The charter below is the original one and is
-kept as written. The write pipeline is archived in `history/`, the enhancer is retired, and the experiment
-that followed, `experiments/001-orchestration-at-equal-cost.md`, said to stop building orchestration. Lessons are indexed in `history/README.md`.
+**Direction changed 2026-12-13: read ADR-028 and ADR-029 first.** The charter below is the original one and
+is kept as written. Both pipelines are archived in `history/`, after an experiment that said to stop building
+orchestration (`experiments/001-orchestration-at-equal-cost.md`). Lessons are indexed in `history/README.md`.
 **Rule:** append-only for decisions. Superseded ADRs are marked `Superseded`, never deleted.
 
 > **This file is the single source of truth for the architecture.**
@@ -1753,8 +1753,8 @@ a form no existing tool provides.
 ### ADR-029: no more orchestration is built here
 
 **Date:** 2026-12-13
-**Status:** Accepted, by a rule fixed before the result. Closes ADR-028's question. Archiving the read
-pipeline is agreed by that rule and **not yet done**.
+**Status:** Accepted, by a rule fixed before the result. Closes ADR-028's question. The read pipeline was
+archived the same day.
 
 **Context.** Experiment 001 compared a three-lens workflow with one agent repeated to the same cost, on 11
 real bugs this repository later fixed. Both scored 41.7% in all three repeats and found the same four bugs.
@@ -1762,7 +1762,8 @@ The margin required to continue was 15 points. The measured margin was 0.
 
 **Decision.** No orchestration is built in this project. The planner, parallel workers and synthesizer
 join the write pipeline in `history/`. What stays is the measuring equipment: the reproduced answer key, the
-isolated runner, the scorer and the decision rule in `experiments/001/`.
+isolated runner, the scorer and the decision rule in `experiments/001/`. `calibrate` and the citation checker
+stay in the package, without LangGraph, which is now installed only to reproduce old bugs.
 
 **Consequences.** ADR-001, ADR-002, ADR-014 and the fan-out reasoning in ADR-006 describe a design that was
 measured and did not earn its cost. "Does this beat one agent asked again for the same money?" is the
@@ -2015,9 +2016,9 @@ crash-exposure window without ever asking whether re-execution is safe.
 | F-02 Prompt enhancer + gate G1 | `memory/features/feature-02-enhancer.md` | 1 (step 1.4) | **Done** (2026-09-10) |
 | F-03 Planner + gate G2 | `memory/features/feature-03-planner.md` | 1 (step 1.5) | **Done** (2026-09-11) |
 | F-12 Graph skeleton, state contract, resume | `memory/features/feature-12-graph-skeleton.md` | 1 (step 1.3) | **Done** (2026-09-10) |
-| F-04 Fan-out workers + resiliency | `memory/features/feature-04-fanout.md` | 1 | Built and run live. Frozen (ADR-028) |
+| F-04 Fan-out workers + resiliency | `memory/features/feature-04-fanout.md` | 1 | Built and run live. Archived (ADR-029) |
 | F-11 Gateway response cache (ADR-013) | `memory/features/feature-11-call-cache.md` | 1 (step 1.2) | **Done** (2026-09-10) |
-| F-05 Structural evaluator + synthesizer | `memory/features/feature-05-synthesis.md` | 1 | Built and run live. Frozen (ADR-028) |
+| F-05 Structural evaluator + synthesizer | `memory/features/feature-05-synthesis.md` | 1 | Built and run live. Archived (ADR-029) |
 | F-06 Rich terminal UX + resume | `memory/features/feature-06-cli-ux.md` | 1 | Not started |
 | F-07 Adversarial verification | — | 2 | Dropped (ADR-028) |
 | F-08 Routing layer | — | 3 | Dropped (ADR-028) |

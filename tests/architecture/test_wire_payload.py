@@ -22,10 +22,10 @@ from typing import Any
 
 import pytest
 
+from dynaflows.calibration.schemas import WorkerReport
 from dynaflows.contracts.calls import CallRequest
 from dynaflows.contracts.tiers import Tier
 from dynaflows.gateway.invoker import build_chat_client
-from dynaflows.graph.prompts import PlanDraft
 from dynaflows.settings import get_settings
 
 pytestmark = pytest.mark.deterministic
@@ -41,7 +41,7 @@ def _payload(tmp_path: Path, **request_kwargs: Any) -> dict[str, Any]:
 
 
 def test_max_tokens_reaches_the_wire_under_that_name(tmp_path: Path) -> None:
-    payload = _payload(tmp_path, max_tokens=4096, schema=PlanDraft)
+    payload = _payload(tmp_path, max_tokens=4096, schema=WorkerReport)
 
     # The bug: LangChain moves a constructor max_tokens to this name.
     assert "max_completion_tokens" not in payload, (

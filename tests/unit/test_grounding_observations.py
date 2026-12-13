@@ -13,9 +13,9 @@ from __future__ import annotations
 
 import pytest
 
+from dynaflows.calibration import grounding
+from dynaflows.calibration.schemas import Finding, Observation
 from dynaflows.contracts.playbook import Chunk
-from dynaflows.graph import grounding
-from dynaflows.graph.prompts import Finding, Observation
 
 pytestmark = pytest.mark.deterministic
 

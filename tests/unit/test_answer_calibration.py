@@ -21,7 +21,7 @@ from dynaflows.calibration.harness import (
     load_questions,
     score_answer,
 )
-from dynaflows.graph.prompts import Observation
+from dynaflows.calibration.schemas import Observation
 
 pytestmark = pytest.mark.deterministic
 

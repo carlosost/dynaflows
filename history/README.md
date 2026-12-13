@@ -2,15 +2,15 @@
 
 **Nothing in this directory is live.** It is not imported, linted, type-checked or tested. It sits
 outside `docs/` on purpose: `docs/` is the tool's runtime retrieval corpus (ADR-009), and retired
-material there would be fed to the planner as current guidance. One leak remains: when dynaflows
-analyses its own repository, the file catalogue (ADR-018) still lists these files by name.
+material there would be fed to the planner as current guidance.
 
 | You want | Go to |
 |---|---|
 | Why the project changed direction | [`2026-12-13-relevance-evaluation.md`](2026-12-13-relevance-evaluation.md) and ADR-028 in `docs/PROJECT_MEMORY.md` |
+| What changed, side by side | [`before-and-after.md`](before-and-after.md) |
 | What the experiment found | [`../experiments/001-orchestration-at-equal-cost.md`](../experiments/001-orchestration-at-equal-cost.md) |
 | The full September record and every ADR | [`../docs/PROJECT_MEMORY.md`](../docs/PROJECT_MEMORY.md) |
-| The archived write pipeline | [`write_pipeline/`](write_pipeline/) |
+| The archived code | [`read_pipeline/`](read_pipeline/), [`write_pipeline/`](write_pipeline/) |
 | Raw run artifacts | [`evidence/september-2026.tar.gz`](evidence/september-2026.tar.gz) |
 | Everything running as it did in September | `git worktree add ../dynaflows-sept c8a0e77` |
 
@@ -20,28 +20,24 @@ analyses its own repository, the file catalogue (ADR-018) still lists these file
 |---|---|---|
 | Gateway: fallback chains, retries, response cache, cost ledger | Live, several real failures handled | **Live** |
 | Playbook retrieval: anchors, then BM25 | Live. BM25 `search()` never ran inside a graph | **Live** |
-| Read pipeline: enhance → G1 → plan → G2 → parallel workers → evaluate → synthesize | Completed live runs | **To be archived** (ADR-029). Experiment 001 said stop |
+| Read pipeline: enhance → G1 → plan → G2 → parallel workers → evaluate → synthesize | Completed live runs | **Archived here** (ADR-029). Experiment 001 found no gain |
 | Citation checking (ADR-019) | Live | **Live, distinctive** |
 | Known-answer calibration (ADR-022) | `analyse` ran live; `answer` scorer never had a caller | **Live, distinctive.** Its repeats were broken until 2026-12-13 (lesson 1) |
-| Prompt enhancer and `brief` | Live, unreliable | **Retired, not removed.** Use `--no-enhance`. Still wired into the read graph |
+| Prompt enhancer and `brief` | Live, unreliable | **Archived here** |
 | Write pipeline: worktree → coding agent → test comparison → G3 → apply | Completed once, in six attempts, with a partial change | **Archived here** |
 | Routing, adversarial verification, loop-until-done, tournament | Never started | **Dropped.** Do not build; they exist elsewhere |
 
-### The write pipeline archive
+### The code archives
 
-`write_pipeline/` holds the code as of `c8a0e77`. Whole files are verbatim; `cli_change.py` and
-`builder_write.py` are fragments cut from `cli.py` and `graph/builder.py`. **It does not run from
-here.** Check out `c8a0e77` to run it.
+| Directory | What | Last ran at |
+|---|---|---|
+| `write_pipeline/` | The `change` command, its nodes, the coding-agent runner and worktrees, with their tests | `c8a0e77` |
+| `read_pipeline/` | Enhancer, planner, workers, synthesizer, gates, state and checkpoints, with their tests. Laid out like the repository | `c8a0e77` |
 
-Left in live code deliberately, to be removed (or not) after experiment 001, because cutting into the
-read pipeline right before measuring it would change what is measured:
-
-- `pipeline="write"` in `nodes.plan`, `_write_plan_violation`, `WRITE_PLANNER_SYSTEM`
-- the `implement` capability, and the write-only types in `contracts/state.py`
-- `repo`/agent/suite dependencies in `graph/deps.py`, and the worktree line in `cli._report`
-
-Not residue: `executor/agent.py` and `executor/workspace.py` stay because the experiment runs
-`claude -p` through them.
+**Nothing runs from here.** Check out `c8a0e77` to run it. Files are verbatim from the commit that archived them,
+except the fragments named as such: `cli_change.py`, `builder_write.py` and
+`invoker_langchain_response_format.py`. `read_pipeline/` also holds full copies of files that are still partly
+live, such as `cli.py`.
 
 ## Lessons: check here before trying something again
 
@@ -103,7 +99,7 @@ Each was paid for once. The number in brackets is where the evidence is.
     The evaluation lists what, with sources and dates. Re-check them: they will age too.
 20. **The central claim was left unmeasured for the whole build.** Measure the thing the design rests
     on first. That is why experiment 001 came before any new code.
-21. **Three agents were worth one agent asked three times.** On 11 known bugs, at equal cost, a workflow and
+21. **A four-agent workflow was worth one agent repeated.** On 11 known bugs, at equal cost, a workflow and
     a repeated single agent found the same four, in three repeats out of three. Compare any multi-agent idea
     with the same money spent on one agent, or it wins by spending more. [Experiment 001]
 22. **Repeating an agent reaches its limit fast.** Bugs were found almost every time or never. What was
