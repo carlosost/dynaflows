@@ -6,7 +6,7 @@ pyproject.toml, and by tests/architecture/test_gateway_boundary.py.
 
 Phase 0 scope is deliberately narrow: the model registry, and one traced
 schema-enforced call used by `dynaflows doctor` to prove the
-OpenRouter -> structured-output -> LangSmith path end to end.
+OpenRouter -> structured-output path end to end.
 
 The full resiliency ladder from ADR-010 -- semaphore, retry, tier fallback,
 circuit breaker, JSON repair, budget ceiling -- is Phase 1 step 1.2. It is not

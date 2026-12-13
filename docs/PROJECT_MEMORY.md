@@ -715,7 +715,7 @@ Merging these would make the failure rate unreadable in both directions.
 ### ADR-011: LangSmith is the primary telemetry surface; local JSONL joins to it by run id
 
 **Date:** 2026-08-30
-**Status:** Accepted
+**Status:** Superseded by ADR-030. Was: Accepted
 
 **Context.**
 Requirement 2 asks for full traceability of every step, LLM call and state transition. Playbook §4.1
@@ -944,7 +944,7 @@ different facts and must not share a fate.
 ### ADR-015: LangSmith is a hard dependency; the tracing backend is not abstracted
 
 **Date:** 2026-09-10
-**Status:** Accepted (negative) — resolves OQ-04
+**Status:** Superseded by ADR-030. Was: Accepted (negative) — resolves OQ-04
 
 **Context.**
 OQ-04 asked whether an offline or local tracing backend is required. Behind it sat a tempting piece
@@ -1771,6 +1771,27 @@ question any future proposal here answers first.
 
 **Reversal condition:** an experiment of the same form in which orchestration wins by the same margin. The
 untested case most likely to do it is work too large for one context.
+
+---
+
+### ADR-030: LangSmith is removed
+
+**Date:** 2026-12-13
+**Status:** Accepted. Supersedes ADR-011 and ADR-015.
+
+**Context.** ADR-015 made LangSmith a hard dependency so that a multi-agent run could be traced. ADR-029
+archived every such run. What remained was a key that `doctor` demanded and nothing else read, and a check that
+was wrong: it reported LangSmith as OK because the service answered, while LangSmith refused every trace with a
+403.
+
+**Decision.** No LangSmith key, setting, check or direct dependency. `OPENROUTER_API_KEY` is the only required
+variable. The library stays installed because LangChain depends on it, and it does nothing unless the reader's
+own shell turns its tracing on.
+
+**Consequences.** Costs and tokens come from the gateway's ledger, and experiment runs keep their own raw output.
+
+**Reversal condition:** something here runs several model calls whose order matters, and reading raw output is
+not enough to follow it.
 
 ---
 

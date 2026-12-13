@@ -87,20 +87,6 @@ class CallResult:
     repaired: bool = False
     served_by: str | None = None
 
-    def trace_metadata(self) -> dict[str, str | int | float | bool | None]:
-        """ADR-011: what LangSmith needs to answer 'why did this cost that'."""
-        return {
-            "model_id": self.model_id,
-            "tier": self.tier.value,
-            "fallback_depth": self.fallback_depth,
-            "attempts": self.attempts,
-            "cache_hit": self.cache_hit,
-            "repaired": self.repaired,
-            "tokens_in": self.tokens_in,
-            "tokens_out": self.tokens_out,
-            "cost_usd": self.cost_usd,
-        }
-
 
 @dataclass(frozen=True, slots=True)
 class CostLedger:

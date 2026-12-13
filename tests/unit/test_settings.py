@@ -21,6 +21,11 @@ def test_check_env_lists_every_missing_var() -> None:
     assert check_env({}) == list(REQUIRED_VARS)
 
 
+def test_only_the_model_provider_key_is_required() -> None:
+    """ADR-030. `doctor` demanded a LangSmith key that nothing useful read."""
+    assert REQUIRED_VARS == ("OPENROUTER_API_KEY",)
+
+
 def test_check_env_treats_empty_string_as_missing() -> None:
     env = dict.fromkeys(REQUIRED_VARS, "x") | {REQUIRED_VARS[0]: ""}
     assert check_env(env) == [REQUIRED_VARS[0]]
