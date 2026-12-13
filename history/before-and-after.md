@@ -45,7 +45,9 @@ Line counts include comments and blank lines.
 
 ## Known leftovers
 
-- The `small` tier in `config/models.toml` still names retired models. So `doctor` fails its
-  capability and handshake checks, and JSON repair calls fail, until it is refilled.
 - `section_map` in `playbook/repository.py` served the planner and now has no caller outside its tests.
-- `config/models.toml` still describes tiers for a planner, a verifier and a synthesizer.
+- The `mid_high` and `frontier` tiers in `config/models.toml` are used by nothing. The registry expects four.
+- `doctor` reports LangSmith as OK when it is only reachable. On 2026-12-13 it passed while LangSmith refused
+  every trace with a 403.
+
+The `small` tier was refilled on 2026-12-13, with paid models measured on the job it does.

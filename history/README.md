@@ -95,6 +95,7 @@ Each was paid for once. The number in brackets is where the evidence is.
 
 18. **Free model ids rot in weeks.** All five `small`-tier models had zero endpoints by 2026-12-13,
     which breaks every command that uses the enhancer. Never put a `:free` model on a required path.
+    `models --suggest` kept recommending them first until the same day.
 19. **Check what exists before rebuilding it.** Most of this tool's surface shipped natively elsewhere.
     The evaluation lists what, with sources and dates. Re-check them: they will age too.
 20. **The central claim was left unmeasured for the whole build.** Measure the thing the design rests

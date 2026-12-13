@@ -1,24 +1,26 @@
 # ---------------------------------------------------------------------------
 # Tier -> model chain registry.  ADR-006.
 #
-# STATUS: DELIBERATELY UNPOPULATED.  OQ-01 is open.
+# No model ids are written here by guesswork. A renamed or retired id fails the
+# way AP-05 describes: silently, with no error and no log line.
 #
-# No model ids are written here by guesswork.  A stale or renamed provider id
-# fails the way AP-05 describes: silently, with no error and no log line, and
-# it invalidates every LangSmith baseline recorded against it.
+#   dynaflows models --suggest     candidates from the live catalogue, by price
+#   dynaflows doctor               fails if any id here is gone or lost json_schema
+#   dynaflows calibrate --sweep    whether a model can do the work at all
 #
-# To populate:   dynaflows models --suggest        (needs OPENROUTER_API_KEY)
+# NO `:free` IDS. All five this file once named for `small` were retired within
+# three months, and took every command that used the tier with them.
 #
-# That command queries the live model list, keeps only endpoints that support
-# `response_format: json_schema`, and prints a TOML block to paste below.
-# `dynaflows doctor` then re-validates every id against the live list and
-# fails if any is missing or has lost structured-output support.
+# What uses each tier since ADR-029:
+#   small      the JSON repair call, and doctor's handshake
+#   mid        calibrate
+#   mid_high   nothing. Kept because the registry and its checks expect four tiers
+#   frontier   nothing. The same
 #
-# Bump `version` on every edit.  It is hashed into plan_hash, so a plan is
-# never compared across incompatible model sets.
+# Bump `version` on every edit.
 # ---------------------------------------------------------------------------
 
-version = "1"
+version = "2"
 
 [constraints]
 # ADR-006: a price-ordered chain that degrades to a model without json_schema
@@ -51,13 +53,23 @@ min_context_tokens = 32000
 # Chains are ordered: index 0 is preferred, later entries are fallbacks.
 # Every entry in a chain must satisfy the constraints above.
 
-[tiers.small]  # cheapest available; the enhancer and router are easy tasks
+[tiers.small]  # repairs malformed JSON, so it is chosen for leaving content alone
+#
+# MEASURED 2026-12-13 through the real repair call: four kinds of broken report,
+# five tries each. A repair counts only if every finding's lines, quote and claim
+# come back unchanged.
+#
+#   openai/gpt-6-luna                          20/20   about 3 s
+#   google/gemma-3-27b-it                      20/20   about 13 s
+#   google/gemma-4-26b-a4b-it                  18/20   about 3 s
+#   mistralai/mistral-small-3.2-24b-instruct   13/20   rejected
+#
+# One try each, and altered content at least once: upstage/solar-mini-4-5 (3 of 4,
+# the cheapest on offer), openai/gpt-oss-20b, openai/gpt-5-nano, qwen/qwen4-35b-a3b.
 chain = [
-    "nex-agi/nex-n2.5-mini:free",  # in $0.00 out $0.00 ctx 262k
-    "nex-agi/nex-n2.5-pro:free",  # in $0.00 out $0.00 ctx 262k
-    "dots-studio/dots-3-note-preview:free",  # in $0.00 out $0.00 ctx 512k
-    "liquid/lfm-2.5-2.6b:free",  # in $0.00 out $0.00 ctx 131k
-    "nvidia/nemotron-3-super-120b-a12b:free",  # in $0.00 out $0.00 ctx 1000k
+    "openai/gpt-6-luna",  # in $0.10 out $0.50 ctx 1050k
+    "google/gemma-3-27b-it",  # in $0.08 out $0.16 ctx 131k
+    "google/gemma-4-26b-a4b-it",  # in $0.07 out $0.20 ctx 262k
 ]
 
 [tiers.mid]  # the workers. Ordered by MEASURED capability first, price second.

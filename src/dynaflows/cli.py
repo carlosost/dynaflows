@@ -587,12 +587,13 @@ def models(
     # rule in a third dimension the registry does not check.
     batch = [m for m in by_cost if m.id.endswith(":batch")]
     usable = [m for m in by_cost if not m.id.endswith(":batch")]
+    # No :free endpoint in any tier. This used to put them first in `small`, and
+    # all five it chose were retired within three months. They are also rate-
+    # limited hard, so anything that repeats a call gets 429s, not savings.
     free = [m for m in usable if m.id.endswith(":free")]
     paid = [m for m in usable if not m.id.endswith(":free")]
 
-    small = (free + paid)[:limit]
-    # Workers run N times per plan. A :free endpoint is rate-limited hard, so
-    # at fan-out it produces 429s, not savings (OQ-03).
+    small = paid[:limit]
     mid = paid[:limit]
     mid_families = {m.family for m in mid}
     # ADR-006: diversity by construction, not by hoping the user notices.
@@ -612,8 +613,17 @@ def models(
         lines += [
             f"# {len(batch)} :batch endpoint(s) excluded from every tier below.",
             "# They route to an asynchronous batch API; this CLI calls synchronously",
-            "# with a human waiting at a gate. `dynaflows models` still lists them.",
+            "# and waits for the answer. `dynaflows models` still lists them.",
         ]
+    if free:
+        lines += [
+            f"# {len(free)} :free endpoint(s) excluded from every tier below.",
+            "# They are rate-limited and get retired without notice.",
+        ]
+    lines += [
+        "# Ordered by PRICE, which says nothing about whether a model can do the work.",
+        "# Check with `dynaflows calibrate --sweep <model>,<model>` before choosing.",
+    ]
 
     def entry(model: ModelInfo, *, commented: bool = False) -> str:
         prefix = '    # "' if commented else '    "'
@@ -625,11 +635,11 @@ def models(
         )
 
     for tier, candidates, note in (
-        (Tier.SMALL, small, "cheapest available; the enhancer and router are easy tasks"),
+        (Tier.SMALL, small, "cheapest PAID; repairs malformed JSON"),
         (
             Tier.MID,
             mid,
-            "cheapest PAID; :free endpoints are rate-limited and this tier runs N times",
+            "cheapest PAID; what `calibrate` measures",
         ),
         (Tier.MID_HIGH, mid_high, "longest context, family-disjoint from mid per ADR-006"),
     ):

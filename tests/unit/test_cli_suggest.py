@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import tomllib
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
@@ -55,20 +56,31 @@ def test_every_tier_header_survives_rendering(suggest_output: str) -> None:
     assert set(parsed["tiers"]) == {"small", "mid", "mid_high", "frontier"}
 
 
-def test_model_ids_are_not_mangled_by_emoji_shorthand(suggest_output: str) -> None:
+def test_free_endpoints_never_appear_in_any_tier(suggest_output: str) -> None:
+    """They came first in `small`, and all five chosen were retired in months."""
+    parsed = tomllib.loads(suggest_output)
+    chains = [m for tier in parsed["tiers"].values() for m in tier["chain"]]
+    assert not any(m.endswith(":free") for m in chains)
+    assert parsed["tiers"]["small"]["chain"][0] == "mistralai/mistral-nemo"
+
+
+def test_the_free_exclusion_is_stated_not_silent(suggest_output: str) -> None:
+    assert "# 2 :free endpoint(s) excluded from every tier below." in suggest_output
+
+
+def test_the_shipped_config_names_no_free_endpoint() -> None:
+    config = Path(__file__).resolve().parents[2] / "config" / "models.toml"
+    tiers = tomllib.loads(config.read_text(encoding="utf-8"))["tiers"]
+    assert not any(m.endswith(":free") for tier in tiers.values() for m in tier["chain"])
+
+
+def test_model_ids_are_not_mangled_by_emoji_shorthand(monkeypatch: pytest.MonkeyPatch) -> None:
     """':free' at the end of an id is Rich's `:emoji:` syntax when followed by
-    a colon. The literal id must appear."""
-    parsed = tomllib.loads(suggest_output)
-    assert "nex-agi/nex-n2.5-mini:free" in parsed["tiers"]["small"]["chain"]
-    assert "🆓" not in suggest_output
-
-
-def test_free_endpoints_are_excluded_from_the_worker_tier(suggest_output: str) -> None:
-    """Workers run N times; a rate-limited free endpoint buys 429s, not
-    savings (OQ-03)."""
-    parsed = tomllib.loads(suggest_output)
-    assert parsed["tiers"]["mid"]["chain"]
-    assert not any(m.endswith(":free") for m in parsed["tiers"]["mid"]["chain"])
+    a colon. The literal id must appear where free models are still listed."""
+    monkeypatch.setattr("dynaflows.gateway.probe.catalogue", lambda settings: _CATALOGUE)
+    monkeypatch.setenv("COLUMNS", "200")
+    result = CliRunner().invoke(app, ["models"])
+    assert "nex-agi/nex-n2.5-mini:free" in result.output
 
 
 def test_verifier_tier_is_family_disjoint_from_the_worker_tier(suggest_output: str) -> None:
