@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import subprocess
@@ -30,7 +31,8 @@ def _load(name: str) -> Any:
 
 score = _load("score")
 run_arm = _load("run_arm")
-pilot = _load("pilot")
+runs = _load("runs")
+decide = _load("decide")
 TASKS = score.load()
 BUGS = [(task, bug) for task in TASKS.values() for bug in task.bugs]
 
@@ -78,7 +80,7 @@ def test_only_the_last_result_event_counts(tmp_path: Path) -> None:
 
 def _workflow(tmp_path: Path, reports: int) -> dict[str, Any]:
     output = tmp_path / "task.output"
-    result = {"agents": 3, "reports": [{"findings": [_finding("5")]}] * reports}
+    result = {"agents": 3, "reports": [{"findings": [_finding("5")]}] * reports, "verdicts": []}
     output.write_text(json.dumps({"result": result}))
     relayed = _finding("5", quote="x &gt; y")
     _save(
@@ -98,6 +100,15 @@ def test_workflow_findings_come_from_its_output_not_from_the_relay(tmp_path: Pat
 
 def test_a_workflow_that_lost_an_agent_is_not_ok(tmp_path: Path) -> None:
     assert not _workflow(tmp_path, reports=2)["ok"]
+
+
+def test_a_workflow_that_crashed_is_not_ok_and_still_costs(tmp_path: Path) -> None:
+    output = tmp_path / "task.output"
+    output.write_text(json.dumps({"error": "agent() failed"}))
+    event = {"type": "system", "subtype": "task_notification", "output_file": str(output)}
+    _save(tmp_path, event, _result(0.3))
+    collected = run_arm.collect(tmp_path)
+    assert (collected["ok"], collected["cost_usd"]) == (False, 0.3)
 
 
 def test_a_run_that_never_finished_is_not_ok(tmp_path: Path) -> None:
@@ -200,42 +211,155 @@ def test_a_tool_pointed_outside_the_export_is_reported(tmp_path: Path) -> None:
 
 
 # --------------------------------------------------------------------------
-# The spending stop.
+# The workflow arm.
 # --------------------------------------------------------------------------
 
 
-def _pilot(monkeypatch: pytest.MonkeyPatch, root: Path, cost: float | None, ceiling: str) -> int:
-    started: list[str] = []
+def test_the_checker_removes_only_what_it_rejected() -> None:
+    reports = [{"findings": [_finding("1"), _finding("20")]}, {"findings": [_finding("40")]}]
+    verdicts = [{"id": "0.1", "real": False}, {"id": "0.0", "real": True}]
+    kept = run_arm.surviving(reports, verdicts)
+    assert [[f["lines"] for f in report] for report in kept] == [["1"], ["40"]]
 
-    def fake(arm: str, package: str, commit: str, out: Path, cap: str) -> int:
-        started.append(out.name)
+
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def test_the_lenses_are_the_ones_committed_before_the_pilot() -> None:
+    """Seven missed bugs are known now. Rewording a lens would aim W at them.
+
+    Hashes rather than `git show`: a squash merge would erase the commits."""
+    text = (_HERE / "workflow.js").read_text()
+    lenses = text[text.index("const LENSES") : text.index("phase('Find')")]
+    assert _sha(lenses) == "46c7c3ef40973af7"  # 6316077
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("manifest.toml", "e7d8c2a09f533fd6"),
+        ("score.py", "aee860c8a997816f"),
+        ("prompt.md", "1be9bd607f1cb00d"),
+    ],
+)
+def test_the_answer_key_and_scorer_are_the_ones_the_pilot_used(name: str, expected: str) -> None:
+    assert _sha((_HERE / name).read_text()) == expected  # ea908c8
+
+
+# --------------------------------------------------------------------------
+# Spending.
+# --------------------------------------------------------------------------
+
+
+class _Fake:
+    """Stands in for `run_arm.main`: writes a result of a given cost, or none."""
+
+    def __init__(self, costs: dict[str, float | None], fail: tuple[str, ...] = ()) -> None:
+        self.costs, self.fail, self.started = costs, fail, []  # type: ignore[var-annotated]
+
+    def __call__(self, arm: str, package: str, commit: str, out: Path, cap: str) -> int:
+        self.started.append(out.name)
         out.mkdir()
+        cost = self.costs[arm]
         if cost is not None:
-            (out / "result.json").write_text(json.dumps({"cost_usd": cost}))
+            row = {"ok": out.name not in self.fail, "cost_usd": cost, "findings": []}
+            (out / "result.json").write_text(json.dumps(row))
         return 0
 
-    monkeypatch.setattr(pilot.run_arm, "main", fake)
-    monkeypatch.setattr(sys, "argv", ["pilot", str(root), "--ceiling", ceiling])
-    pilot.main()
-    return len(started)
+
+def _cell(monkeypatch: pytest.MonkeyPatch, root: Path, fake: _Fake, ceiling: float = 99) -> None:
+    monkeypatch.setattr(runs.run_arm, "main", fake)
+    runs.Runner(root, ceiling).cell("graph", "x", 1)
+
+
+@pytest.mark.parametrize(
+    ("w", "s", "k"), [(0.30, 0.10, 3), (0.34, 0.10, 3), (0.36, 0.10, 4), (0.05, 0.10, 1)]
+)
+def test_the_control_is_bought_to_the_nearest_whole_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, w: float, s: float, k: int
+) -> None:
+    fake = _Fake({"W": w, "S": s, "S+": s})
+    _cell(monkeypatch, tmp_path, fake)
+    assert sum(name.startswith("S-") for name in fake.started) == k
 
 
 def test_no_run_starts_unless_its_cap_fits_under_the_ceiling(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # 0.60 a run with a 1.00 cap: the ninth would start at 4.80, the tenth at 5.40.
-    assert _pilot(monkeypatch, tmp_path / "a", 0.6, "6") == 9
+    fake = _Fake({"W": 1.9, "S": 0.6, "S+": 0.6})
+    with pytest.raises(runs.CeilingReached):
+        _cell(monkeypatch, tmp_path, fake, ceiling=3.0)
+    # 1.9 spent, then 2.5. The next S could cost 0.75 and would pass 3.00.
+    assert fake.started == ["W-graph-1", "S-graph-1.1"]
 
 
-def test_a_run_of_unknown_cost_is_charged_at_its_cap(
+def test_a_run_of_unknown_cost_is_charged_at_its_cap(tmp_path: Path) -> None:
+    (tmp_path / "W-graph-1").mkdir()
+    assert runs.Runner(tmp_path, 20, already_spent=0.5).spent == 2.5
+
+
+def test_a_failed_run_is_repeated_once_and_then_gives_up(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert _pilot(monkeypatch, tmp_path / "b", None, "6") == 6
+    once = _Fake({"W": 0.1, "S": 0.1, "S+": 0.1}, fail=("W-graph-1",))
+    _cell(monkeypatch, tmp_path / "a", once)
+    assert once.started[:2] == ["W-graph-1", "W-graph-1-retry"]
+
+    twice = _Fake({"W": 0.1, "S": 0.1, "S+": 0.1}, fail=("W-graph-1", "W-graph-1-retry"))
+    with pytest.raises(runs.CellFailed):
+        _cell(monkeypatch, tmp_path / "b", twice)
 
 
-def test_spending_is_remembered_between_invocations(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    root = tmp_path / "c"
-    assert _pilot(monkeypatch, root, 0.6, "3") == 4
-    assert _pilot(monkeypatch, root, 0.6, "3") == 0
+# --------------------------------------------------------------------------
+# The decision rule.
+# --------------------------------------------------------------------------
+
+
+def _repeat(s: float, plus: float, many: float, w: float) -> dict[str, dict[str, float]]:
+    return {
+        "S": {"recall": s, "cost": 1.0},
+        "S+": {"recall": plus, "cost": 1.5},
+        "Sxk": {"recall": many, "cost": 4.0},
+        "W": {"recall": w, "cost": 4.0},
+    }
+
+
+def test_orchestration_pays_at_the_margin_and_not_below_it() -> None:
+    assert decide.decide([_repeat(0.4, 0.4, 0.40, 0.55)] * 3) == "ORCHESTRATION PAYS"
+    assert decide.decide([_repeat(0.4, 0.4, 0.40, 0.54)] * 3) == "STOP"
+
+
+def test_one_lucky_repeat_is_not_enough() -> None:
+    level = _repeat(0.4, 0.4, 0.4, 0.4)
+    assert decide.decide([_repeat(0.4, 0.4, 0.4, 1.0), level, level]) == "STOP"
+
+
+def test_the_sentence_wins_only_if_it_helped() -> None:
+    assert decide.decide([_repeat(0.4, 0.6, 0.4, 0.6)] * 3) == "THE SENTENCE"
+    # All arms equal: S+ is within 5 points of W, and has shown nothing.
+    assert decide.decide([_repeat(0.4, 0.4, 0.4, 0.4)] * 3) == "STOP"
+
+
+def test_fewer_than_three_repeats_decides_nothing() -> None:
+    assert decide.decide([_repeat(0.4, 0.4, 0.4, 1.0)] * 2) == "INCOMPLETE"
+
+
+def test_the_decision_reads_retries_and_pools_from_disk(tmp_path: Path) -> None:
+    def save(name: str, cost: float, ok: bool = True, findings: Any = ()) -> None:
+        (tmp_path / name / "work").mkdir(parents=True)
+        row = {"ok": ok, "cost_usd": cost, "findings": list(findings)}
+        (tmp_path / name / "result.json").write_text(json.dumps(row))
+
+    hit = _claim("contracts/state.py", "174-184", _UNPRICED)
+    save("W-contracts-1", 0.3, ok=False)
+    save("W-contracts-1-retry", 0.3)
+    save("S-contracts-1.1", 0.1)
+    save("S-contracts-1.2", 0.1, findings=[hit])
+    save("S+-contracts-1", 0.1)
+    cells = decide.cell(tmp_path, "contracts", 1)
+    assert cells is not None
+    assert cells["S"]["recall"] == 0.0
+    assert cells["Sxk"]["found"] == ["C1"]
+    assert (cells["Sxk"]["cost"], cells["Sxk"]["runs"]) == (0.2, 2)
+    assert cells["W"]["cost"] == 0.3

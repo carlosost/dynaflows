@@ -1,6 +1,6 @@
 # Experiment 001: does orchestration find more real bugs than one agent at the same cost?
 
-**Status:** steps 0 to 3 done, 2026-12-13. The pilot passed its gate. Next is step 4, the freeze. Numbers marked *proposed* are settled at step 4,
+**Status:** frozen, 2026-12-13. Everything below is fixed until the result is written. Numbers marked *proposed* are settled at step 4,
 before the full run, and not changed after it starts.
 
 ## The question
@@ -52,8 +52,8 @@ Comments in the source may still hint at something; that affects every arm equal
 |---|---|---|
 | **S** | One `claude -p` session | Baseline |
 | **S+** | S plus one sentence: check each finding against the code, then look again for what you missed | The published study found one sentence recovered most of the multi-agent gain for one model |
-| **S×k** | Independent S runs, merged, repeated until they cost as much as W | **The control that matters.** Otherwise W may win just by spending more |
-| **W** | A fixed Claude Code workflow: three lenses in parallel, merge, verify | Orchestration you can use today |
+| **S×k** | Independent S runs, merged, added while more than half a run's cost is missing to match W. The first one is arm S | **The control that matters.** Otherwise W may win just by spending more |
+| **W** | A fixed Claude Code workflow: three lenses in parallel, one fresh agent that can only reject findings, then the same merge | Orchestration you can use today |
 | **D** | dynaflows' read pipeline with `--no-enhance`, every tier pinned to the same model through OpenRouter | The existing code. **Runs only if W beats S×k** |
 
 D is last because it needs the most setup, spends real API money, and its workers have no tools. If
@@ -82,24 +82,40 @@ cut to 5 as well, by a rule written in code: most runs agreeing first, then best
 | 1 ✅ | **Check the meter.** One S and one W on one task | `total_cost_usd` is confirmed to include workflow subagents, and isolation holds | Cost excludes subagents: count tokens from the transcripts |
 | 2 ✅ | **Write the manifest.** Bugs with ranges and patterns, each reproduced | Tests assert every range against the source at its commit, and that each fix commit touches it | Fewer than 5 survive: find more before continuing |
 | 3 ✅ | **Pilot S** 4 times on each package, 16 runs, $6 ceiling. One W run, to see what subagents open | S finds between 20% and 80% of known bugs, averaged over packages | Outside that range: change the model once, then stop if it is still outside. The tasks cannot tell the arms apart |
-| 4 | **Freeze.** Commit prompts, workflow script, model, budgets and the rule below | The commit exists before any full run | |
-| 5 | **Full run** of S, S+ and W, then S×k matched to W's actual cost. 3 repeats *(proposed)* | Every run is saved, failures included | The spending ceiling is reached: report what there is as incomplete |
+| 4 ✅ | **Freeze.** Commit prompts, workflow script, model, budgets and the rule below | The commit exists before any full run | |
+| 5 | **Full run** of S, S+ and W, then S×k matched to W's actual cost. 3 repeats, $20 ceiling | Every run is saved, failures included | The spending ceiling is reached: report what there is as incomplete |
 | 6 | **Write the result** in this file, whatever it says | Result, raw data and decision are recorded | |
 
 Steps 0 to 3 are the cheap part, and any of them can end the experiment.
 
 ## The decision rule
 
-The 15-point threshold was agreed by Carlos on 2026-12-13, before any run. The rest is fixed at step 4.
+The 15-point threshold was agreed by Carlos before any run. The rest was fixed at step 4, after the pilot
+and before any run it judges. It is code: [`001/decide.py`](001/decide.py). Recall is averaged over the
+four packages in each repeat, then over the three repeats. Checked in this order:
 
-| Result | Then |
-|---|---|
-| W finds at least **15 percentage points** more than **S×k**, and is ahead in at least 2 of 3 repeats | Orchestration pays here. Run D, then repeat on a second repository |
-| S+ is within 5 points of W at lower cost | The useful thing is the sentence. Publish that, and build no orchestration |
-| Anything else | **Stop building orchestration.** Archive the read pipeline too, keep the harness and the result |
+| # | Result | Then |
+|---|---|---|
+| 1 | **S+** beats S by at least 15 points, **and** W is at most 5 points ahead of S+, **and** S+ costs less | The useful thing is the sentence. Publish that, and build no orchestration |
+| 2 | **W** beats **S×k** by at least 15 points, **and** is ahead in at least 2 of 3 repeats | Orchestration pays here. Run D, then repeat on a second repository |
+| 3 | Anything else | **Stop building orchestration.** Archive the read pipeline too, keep the harness and the result |
 
-With 11 bugs and 3 repeats, one bug is worth about 9 points in a repeat. So this detects only a
-**large** effect. That is deliberate: a small one would not justify building a tool.
+Fewer than three complete repeats is **incomplete**, and decides nothing.
+
+*Tightened at step 4:* rule 1 first said only that S+ is within 5 points of W. If no arm beat another, that
+would have credited a sentence that did nothing, so S+ must now also beat S.
+
+With 11 bugs, 15 points is about two more bugs. So this detects only a **large** effect. That is deliberate:
+a small one would not justify building a tool.
+
+**Failed runs.** A run that errors, hits its cap ($0.75 for S and S+, $2 for W) or loses an agent is repeated
+once. Its cost counts toward the ceiling, and not toward the arm. A second failure leaves that repeat
+incomplete.
+
+**Known biases.** All packages come from one author and one codebase. The S+ sentence and the checker's
+instructions were written after the pilot was seen, unlike the three lens texts; both are generic and name
+no kind of bug. Prompt caching makes later runs slightly cheaper than earlier ones, and W runs first in
+each cell.
 
 ## Not being built
 

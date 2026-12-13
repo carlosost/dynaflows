@@ -104,14 +104,22 @@ def main(arm: str, package: str, commit: str, out: Path, cap_usd: str = BUDGET_U
     schema = json.loads((HERE / "findings.schema.json").read_text())
     prompt = (HERE / "prompt.md").read_text().format(package=package)
     tools = list(READ_ONLY)
+    if arm == "S+":
+        prompt = f"{prompt}\n{(HERE / 'self_check.md').read_text()}"
     if arm == "W":
         tools.append("Workflow")
         script = work / "audit.workflow.js"
-        script.write_text((HERE / "workflow_meter.js").read_text())
+        script.write_text((HERE / "workflow.js").read_text())
+        args = {
+            "prompt": prompt,
+            "schema": schema,
+            "verify": (HERE / "verify.md").read_text().format(package=package),
+            "verdictSchema": json.loads((HERE / "verdicts.schema.json").read_text()),
+        }
         prompt = (
             f"Call the Workflow tool once with scriptPath {script} and exactly these args. When it "
             "finishes, reply with the single word done. Do no analysis of your own and do not "
-            f"repeat its findings.\n\nargs:\n{json.dumps({'prompt': prompt, 'schema': schema})}"
+            f"repeat its findings.\n\nargs:\n{json.dumps(args)}"
         )
     command = [
         "claude", "--print", "--verbose", "--output-format", "stream-json",
@@ -176,15 +184,21 @@ def collect(out: Path) -> dict[str, Any]:
         saved = out / "workflow_output.json"
         if source.exists():
             saved.write_text(source.read_text())
-        workflow = json.loads(saved.read_text())["result"]
-        reports = [report["findings"] for report in workflow["reports"]]
-        expected = workflow["agents"]
+        try:
+            workflow = json.loads(saved.read_text())["result"]
+            found, verdicts = workflow["reports"], workflow["verdicts"]
+        except OSError, ValueError, KeyError, TypeError:
+            # The script threw, so there is no result to read. A failed run,
+            # with a real cost, and not the end of the experiment.
+            workflow, found, verdicts = {"agents": 3}, [], None
+        reports = surviving(found, verdicts)
+        whole = len(found) == workflow["agents"] and verdicts is not None
     else:
         reports = [(last.get("structured_output") or {}).get("findings", [])]
-        expected = 1
+        whole = last.get("structured_output") is not None
     return {
         # An arm that lost an agent is a different arm, not a cheaper one.
-        "ok": last.get("subtype") == "success" and len(reports) == expected,
+        "ok": last.get("subtype") == "success" and whole,
         "why": last.get("subtype"),
         "cost_usd": last["total_cost_usd"],
         "model_usage": last["modelUsage"],
@@ -194,6 +208,21 @@ def collect(out: Path) -> dict[str, Any]:
         "tool_calls": len(tool_calls(out)),
         "outside_the_export": outside(out),
     }
+
+
+def surviving(
+    reports: list[dict[str, Any]], verdicts: list[dict[str, Any]] | None
+) -> list[list[dict[str, str]]]:
+    """The finders' reports without what the checker rejected.
+
+    A finding with no verdict stays. The checker's job is to refute, and
+    forgetting one is not a refutation.
+    """
+    rejected = {v["id"] for v in verdicts or [] if not v["real"]}
+    return [
+        [f for rank, f in enumerate(report["findings"]) if f"{n}.{rank}" not in rejected]
+        for n, report in enumerate(reports)
+    ]
 
 
 def merge(reports: list[list[dict[str, str]]]) -> list[dict[str, Any]]:
