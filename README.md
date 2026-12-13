@@ -69,7 +69,7 @@ repository's history only; pointing it at another one means writing a new answer
 | `calibrate` | Scores a model on a file whose defects are known |
 | `models` | Lists current models that support structured output. `--suggest` prints candidates by price |
 | `probe` | Makes one raw call to a model and prints exactly what comes back |
-| `doctor` | Checks keys, models and the index. Also wants a `LANGSMITH_API_KEY`, which nothing above needs |
+| `doctor` | Checks the key, the configured models and the index |
 | `index`, `context` | Build the search index over `docs/`, and show what a model would be given from it |
 | `cache` | Inspects or clears saved model responses. `calibrate` never uses them |
 

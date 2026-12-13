@@ -15,10 +15,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-REQUIRED_VARS: tuple[str, ...] = (
-    "OPENROUTER_API_KEY",
-    "LANGSMITH_API_KEY",
-)
+REQUIRED_VARS: tuple[str, ...] = ("OPENROUTER_API_KEY",)
 
 
 def find_project_root(start: Path | None = None) -> Path:
@@ -79,10 +76,6 @@ class Settings:
     project_root: Path
     openrouter_api_key: str | None
     openrouter_base_url: str
-    langsmith_api_key: str | None
-    langsmith_tracing: bool
-    langsmith_project: str
-    langsmith_endpoint: str
     home: Path
     models_config: Path
     max_concurrent: int
@@ -114,13 +107,6 @@ class Settings:
         return self.project_root / "docs"
 
 
-def _flag(env: Mapping[str, str], key: str, default: bool) -> bool:
-    raw = env.get(key)
-    if raw is None:
-        return default
-    return raw.strip().lower() in {"1", "true", "yes", "on"}
-
-
 def get_settings(environ: Mapping[str, str] | None = None, root: Path | None = None) -> Settings:
     """Sole construction path for configuration (playbook 3.1, factory).
 
@@ -138,10 +124,6 @@ def get_settings(environ: Mapping[str, str] | None = None, root: Path | None = N
         project_root=project_root,
         openrouter_api_key=env.get("OPENROUTER_API_KEY") or None,
         openrouter_base_url=env.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"),
-        langsmith_api_key=env.get("LANGSMITH_API_KEY") or None,
-        langsmith_tracing=_flag(env, "LANGSMITH_TRACING", True),
-        langsmith_project=env.get("LANGSMITH_PROJECT", "dynaflows"),
-        langsmith_endpoint=env.get("LANGSMITH_ENDPOINT", "https://api.smith.langchain.com"),
         home=home,
         models_config=project_root / "config" / "models.toml",
         max_concurrent=int(env.get("OPENROUTER_MAX_CONCURRENT", "8")),

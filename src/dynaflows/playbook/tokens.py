@@ -6,9 +6,8 @@ count these characters is not known at pack time.
 
 The estimate therefore deliberately OVER-counts: packing less than the budget
 is safe, packing more silently truncates a prompt at the provider. The constant
-is a placeholder (playbook §4.5) with a concrete calibration path -- LangSmith
-reports real token counts per call, so step 1.8 compares estimate to actual
-across a fixed run and replaces this number with a measured one.
+was checked in September 2026 against providers' own counts: 3.49 to 4.08
+characters per token, mean 3.82 (`history/read_pipeline/scripts/`).
 """
 
 from __future__ import annotations

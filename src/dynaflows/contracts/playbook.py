@@ -37,9 +37,8 @@ class Chunk:
 class ContextPack:
     """What a node actually saw, and what it did not.
 
-    `dropped_ids` and `truncated_id` are as important as the text: they go into
-    the LangSmith trace (ADR-011), which is what makes "why did this worker
-    miss that rule" answerable from the trace alone rather than by guessing.
+    `dropped_ids` and `truncated_id` are as important as the text: they are
+    what makes "why did it miss that rule" answerable rather than a guess.
     """
 
     text: str

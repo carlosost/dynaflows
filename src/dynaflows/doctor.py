@@ -17,7 +17,6 @@ from enum import StrEnum
 from dynaflows.contracts.errors import DynaflowsError
 from dynaflows.contracts.tiers import Tier
 from dynaflows.gateway.registry import context_violations, get_model_registry
-from dynaflows.gateway.telemetry import check_langsmith, configure_tracing
 from dynaflows.settings import REQUIRED_VARS, Settings, get_settings
 
 
@@ -46,7 +45,7 @@ def check_required_env(settings: Settings) -> Check:
             Status.FAIL,
             f"unset: {', '.join(missing)} -- copy .env.example to .env",
         )
-    return Check("environment", Status.OK, f"all {len(REQUIRED_VARS)} required vars set")
+    return Check("environment", Status.OK, f"{', '.join(REQUIRED_VARS)} set")
 
 
 def check_state_dir(settings: Settings) -> Check:
@@ -131,18 +130,6 @@ def check_models_config(settings: Settings) -> Check:
     if violation:
         return Check("models.toml", Status.FAIL, violation)
     return Check("models.toml", Status.OK, f"version {registry.version}, all 4 tiers populated")
-
-
-def check_langsmith_connectivity(settings: Settings) -> Check:
-    enabled = configure_tracing(settings)
-    if not enabled:
-        return Check("langsmith", Status.FAIL, "tracing disabled or LANGSMITH_API_KEY unset")
-    status = check_langsmith(settings)
-    return Check(
-        "langsmith",
-        Status.OK if status.reachable else Status.FAIL,
-        status.detail,
-    )
 
 
 def check_openrouter(settings: Settings) -> Check:
@@ -236,7 +223,7 @@ def check_context_homogeneity(settings: Settings) -> Check:
 
 
 def check_handshake(settings: Settings) -> Check:
-    """One real, traced, schema-enforced call. The end-to-end proof."""
+    """One real, schema-enforced call. The end-to-end proof."""
     from dynaflows.gateway.probe import probe_structured
 
     try:
@@ -262,7 +249,6 @@ def run_checks(settings: Settings | None = None, *, offline: bool = False) -> It
     yield check_models_config(settings)
     if offline:
         return
-    yield check_langsmith_connectivity(settings)
     yield check_openrouter(settings)
     yield check_tier_capability(settings)
     yield check_context_homogeneity(settings)

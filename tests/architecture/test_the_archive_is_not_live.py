@@ -21,15 +21,22 @@ def test_a_retired_command_does_not_exist(command: str) -> None:
     assert "No such command" in result.output
 
 
-def test_the_package_does_not_import_langgraph_or_the_archive() -> None:
-    """LangGraph is installed only to reproduce old bugs (`experiments/001`)."""
+def test_the_package_does_not_import_retired_libraries_or_the_archive() -> None:
+    """LangGraph is installed only to reproduce old bugs (`experiments/001`), and
+    LangSmith only because LangChain depends on it."""
     offenders = [
         str(path.relative_to(ROOT))
         for path in (ROOT / "src").rglob("*.py")
         if any(
             line.strip().startswith((f"import {name}", f"from {name}"))
             for line in path.read_text(encoding="utf-8").splitlines()
-            for name in ("langgraph", "history", "dynaflows.graph", "dynaflows.executor")
+            for name in (
+                "langgraph",
+                "langsmith",
+                "history",
+                "dynaflows.graph",
+                "dynaflows.executor",
+            )
         )
     ]
     assert offenders == []
